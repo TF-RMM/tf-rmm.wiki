@@ -8,4 +8,4 @@ Here is a list of all the public presentations around TF-RMM.
 
 ## Table of Contents
 
-1. [TF-A Technical Forum presentations](TF%E2%80%90A-Tech-Forum-Presentations)
+1. [TF-A Technical Forum presentations](TFA-Tech-Forum-Presentations)
