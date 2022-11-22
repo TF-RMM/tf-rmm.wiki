@@ -1,4 +1,4 @@
-# Welcome to the TF-RMM wiki
+Welcome to the TF-RMM wiki.
 
 All project documentation can be found in the docs folder within the source tree at [this location](https://github.com/TF-RMM/tf-rmm/tree/main/docs). The rendered documentation can be viewed [here](https://tf-rmm.readthedocs.io/en/latest/index.html).
 
