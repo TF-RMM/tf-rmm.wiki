@@ -9,4 +9,4 @@ Here is a list of all the public presentations around TF-RMM.
 ## Table of Contents
 
 1. [TF-A Technical Forum presentations](TFA-Tech-Forum-Presentations)
-2. [Other presentations related to RMM and Arm CCA](RMM Technical talks)
+2. [Other presentations related to RMM and Arm CCA](RMM-Technical-talks)
