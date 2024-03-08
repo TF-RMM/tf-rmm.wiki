@@ -8,4 +8,4 @@ This page tracks all the presentations on TF-A Tech Forum related to TF-RMM proj
 | ---- | ----- | ------------ | --------- | ------------ | ----- |
 | 17/Nov/2022 | TF-RMM Unit Test Framework | Javier Almansa Sobrino | [Recording](https://linaro-org.zoom.us/rec/share/GsxoR_WyylZ6FbQSunilS0UYT-8C2D69204GO3wybl3zxL-T0UAcHWsvW0VNLr54.PYDJ9abkD5OP-wX4) | [PDF Format](https://github.com/TF-RMM/tf-rmm/files/10067510/TF-RMM.UnitTest.Framework.pdf) | Recording Passcode: =aUUc9DD |
 | 01/Jun/2023 | SVE Enablement in RMM for Realms | Arunachalam Ganapathy | [Recording](https://linaro-org.zoom.us/rec/share/ro4UMzDcCkIuVtRgYHwwkwDCNlxODbiC8UMc5d_L29q6f88zcZ19vgvnSNB-ZmTb.7-mQUTEksnyByD_S) | [PDF Format](https://github.com/TF-RMM/tf-rmm/files/11869356/RMM-Realms_SVE_enablement.pdf) | Recording Passcode: 5?U2V6&a |
-
+| 07/Jun/2024 | RME GPT Fusing in EL3 | Soby Mathew | [Recording](https://linaro-org.zoom.us/rec/share/9VQgBNUA0hdFEtmN3S3tJyJ3D4KV99dIoNZy6om0aMQpHYBdw3dGCRo0_MV5QSeR.TCObMSrakgtjFQLi) | [PDF Format](https://github.com/TF-RMM/tf-rmm) | Recording Passcode: t+J$9gqS |
