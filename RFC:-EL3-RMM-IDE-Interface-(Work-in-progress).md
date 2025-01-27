@@ -1,0 +1,128 @@
+# Introduction
+
+This document captures the requirements and the design of the programming interface exposed by EL3 to program and manage IDE keys at the PCIe Root Port (RP). The [RME System Architecture document](https://developer.arm.com/documentation/den0129/latest/) defines that an RME-DA RP must implement the defined DVSEC registers and exposes an IDE key programming interface for IDE Key Management (IDE_KM). The current proposal is that RMM directly access the DVSEC registers and do any required programming and EL3 provides an SMC interface for IDE_KM operations.
+
+RMM needs to be know the location of DVSEC and IDE Capabilities of the Root port in PCIe ECAM space in a Secure way from EL3. This can be done by passing this info in the Boot Manifest to RMM as part of PCIe topology info.
+
+<add PCIE topology info here>
+
+## Overall sequence for IDE Stream setup
+
+The following diagram shows the overall sequence for setting up IDE Selective stream for a PCIe device.
+
+## Overall sequence for IDE Key refresh
+
+Once an IDE Stream is setup and running, it would be needed to update the keys used for the IDE Link. The following diagram shows the overall sequence for IDE Key refresh.
+
+
+# EL3 - RMM SMC interface for Root Port Key management
+
+## Assumptions:
+
+The RME System Architecture mandates the requirements for the IDE Key management (IDE-KM) interface hardware.  For the purpose of defining an EL3 ABI for programming this hardware, the following assumptions are made:
+
+1. Several Streams can be setup using a single IDE-KM interface for a Root Port. It is upto EL3 to ensure that suitable exclusives are in place to access this interface from multiple CPUs.
+2. If an IDE-KM interface is busy, then it is not possible to send a request on this interface. And in case the IDE-KM interface implements ACK replies for requests, then it is assumed that another request cannot be send till an ACK for a previous request has arrived.
+3. A single Stream ID is associated with one physical device. It is upto the caller to ensure that requests to a Stream ID are serialized and follow the proper sequence as mandated by the PCIe specification.
+4. It is possible for an IDE-KM interface to have some inherent delays to provide ACK reply to a request. These delays are bounded as per PCIe spec. This would mean that the EL3 SMC interface should support returning early prior to completion back to caller (non-blocking).
+
+
+## Design
+
+The EL3 IDE Key mgmt SMCs support both blocking and non-blocking semantics. It is upto the platform to choose the required behavior based on delays expected for IDE-KM interface requests. In case the IDE-KM hardware interface is busy, it is recommended for the request SMC to return back to the caller with BUSY Error code.
+
+### a. Blocking semantics
+
+If the IDE-KM is available and the request was programmed successfully, then the request SMCs return SUCCESS or ERROR based on the status of the request.
+
+### b. Non-Blocking semantics
+
+If the IDE-KM is available and the request was programmed successfully, then the request SMCs return IN_PROGRESS. The request status can be queried using POLL() SMC.
+
+For this semantics, the EL3 is required to maintain some state for each supported Stream ID for a Root port as shown in the figure below.
+
+<insert fig>
+
+Every time a request {KEY_PROG, SET_GO, SET_STOP} is sent, EL3 would transition the state corresponding to the Stream ID to IN_RPOGRESS. When a request status ACK is received on the IDE-KM interface, EL3 would populate the status (SUCCESS, ERROR) for the Stream ID and transition the state to REQUEST_ACK. This status can be retrieved using the POLL() API and this would transition the state back to NO_REQUEST state.
+
+Since the state is maintained on a Stream ID basis, any further request to the same Stream ID before an ACK status is consumed will transition the state to IN_PROGRESS and any unconsumed ACK status will be reset.
+
+## EL3-RMM interface
+
+### EL3_IDE_KEY_PROG()
+
+Set the key/IV info for a stream and stream ID. The key is 256 bits and IV is 96 bits. EL3 would need to program this key to the {Rx, Tx} ports and for each sub-stream corresponding to a single keyset.
+
+| Reg | Name | Type | Desc |
+| --- | ---  | ---  | ---  |
+| X0  | FID  |      |      |
+| X1  | ECAM address | ulong | Identify the root complex (RC). |
+| X2  | RP ID        | ulong | Identify the RP within the RC   |
+| X3  | Keyset [13]: Dir[12]: Substream[11:9]: Stream ID [8:0] | ulong | IDE selective stream informationKey set: can be 0 or 1unused bits MBZ. |
+| X4  | KeqQW0       | ulong | Quad word of key [63:0]         |
+| X5  | KeyQW1       | ulong | Quad word of key [127:64]       |
+| X6  | KeyQW2       | ulong | Quad word of key [191:128]      |
+| X7  | KeyQW3       | ulong | Quad word of key [255:192]      |
+| X8  | IFVQW0       | ulong | Quad word of IV [63:0]          |
+| X9  | IFVQW1       | ulong | Quad word of IV [95:64]         |
+
+**Return values** 
+
+SUCCESS/ERROR -  The key programming is successful or not.  
+INVALID_PARAMS - Arguments are not correct.  
+IN_PROGRESS - The key programming request is sent but KM ACK is not yet received.  Need RMM to invoke POLL() to retrieve the status.  
+BUSY - The RP KM interface is busy, and the call needs to be retried.  
+
+### EL3_IDE_KEY_SET_GO()
+
+Activate the IDE stream once all the keys have been programmed. The caller needs to ensure that the corresponding EL3_IDE_KEY_PROG() has succeeded prior to this call.
+
+| Reg   | Name | Type | Desc |
+| ---   | ---  | ---  | ---  |
+| X0    | FID  |      |      |  
+| X1    | ECAM address | ulong | Identify the root complex (RC). |
+| X2    | RP ID        | ulong | Identify the RP within the RC   |
+| X3    | Keyset [13]: Dir[12]: Substream[11:9]: Stream ID [8:0] | ulong | IDE selective stream information |
+
+**Return values**
+
+SUCCESS/ERROR  -  The call is successful or not.  
+INVALID_PARAMS -  The arguments are not correct.  
+IN_PROGRESS -  The key programming request is sent but KM ACK is not yet received.  Need RMM to invoke POLL() to retrieve the status.  
+BUSY - The RP KM interface is busy and the call needs to be retried.  
+
+### EL3_IDE_KEY_SET_STOP()
+
+Stop the IDE stream. This interface is typically only used in tear down of the IDE Stream.
+
+| Reg | Name | Type | Desc |
+| --- | ---  | ---  | ---  |
+| X0  | FID  |      |      |
+| X1  | ECAM address | ulong | Identify the root complex (RC). |
+| X2  | RP ID        | ulong | Identify the RP within the RC   |    
+| X3  | Keyset [13]: Dir[12]: Substream[11:9]: Stream ID [8:0] | ulong | IDE selective stream information |
+
+**Return values**
+
+SUCCESS/ERROR  -  The call is successful or not.  
+INVALID_PARAMS - Arguments are not correct.  
+IN_PROGRESS -  The key programming request is sent but KM ACK is not yet received.  Need RMM to invoke POLL() to retrieve the status.  
+BUSY - The RP KM interface is busy and the call needs to be retried.  
+
+### EL3_IDE_KM_POLL()
+
+Poll the RP KM interface for a previous request and consume the KM ACK status if it is available.
+
+| Reg | Name | Type | Desc |
+| --- | ---  | ---  | ---  |
+| X0  | FID  |      |      |
+| X1  | ECAM address | ulong | Identify the root complex (RC). |
+| X2  | RP ID        | ulong | Identify the RP within the RC   |
+| X3  | StreamID     | ulong | The Stream ID to be polled.     |
+
+**Return values**
+
+INVALID_PARAMS - Arguments are not correct.  
+NO_REQUEST  -  There is no pending IDE Request for this Stream ID.  
+IN_PROGRESS -  The IDE Request is still pending.  
+SUCCESS/ERROR - The IDE Ack status has been retrieved and shows SUCCESS or ERROR status.  
