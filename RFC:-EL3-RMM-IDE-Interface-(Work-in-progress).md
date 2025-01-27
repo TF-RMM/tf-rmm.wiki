@@ -122,7 +122,7 @@ Poll the RP KM interface for a previous request and consume the KM ACK status if
 
 **Return values**
 
-``E_RMM_INVAL`` - Arguments are not correct. 
+``E_RMM_INVAL`` - Arguments are not correct.  
 ``E_RMM_NO_PENDING_REQ``  -  There is no pending IDE Request for this Stream ID.  
 ``E_RMM_IN_PROGRESS`` -  The IDE Request is still pending.  
 ``E_RMM_OK``/ ``E_RMM_UNK`` - The IDE Ack status has been retrieved and shows SUCCESS or ERROR status.  
