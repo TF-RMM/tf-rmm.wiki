@@ -68,10 +68,10 @@ Set the key/IV info for a stream and stream ID. The key is 256 bits and IV is 96
 
 **Return values** 
 
-SUCCESS/ERROR -  The key programming is successful or not.  
-INVALID_PARAMS - Arguments are not correct.  
-IN_PROGRESS - The key programming request is sent but KM ACK is not yet received.  Need RMM to invoke POLL() to retrieve the status.  
-BUSY - The RP KM interface is busy, and the call needs to be retried.  
+``E_RMM_OK``/ ``E_RMM_UNK`` -  The key programming is successful or not.  
+``E_RMM_INVAL`` - Arguments are not correct.  
+``E_RMM_IN_PROGRESS`` - The key programming request is sent but KM ACK is not yet received.  Need RMM to invoke POLL() to retrieve the status.  
+``E_RMM_AGAIN`` - The RP KM interface is busy, and the call needs to be retried.  
 
 ### EL3_IDE_KEY_SET_GO()
 
@@ -86,10 +86,10 @@ Activate the IDE stream once all the keys have been programmed. The caller needs
 
 **Return values**
 
-SUCCESS/ERROR  -  The call is successful or not.  
-INVALID_PARAMS -  The arguments are not correct.  
-IN_PROGRESS -  The key programming request is sent but KM ACK is not yet received.  Need RMM to invoke POLL() to retrieve the status.  
-BUSY - The RP KM interface is busy and the call needs to be retried.  
+``E_RMM_OK``/ ``E_RMM_UNK`` -  The key programming is successful or not.  
+``E_RMM_INVAL`` - Arguments are not correct.  
+``E_RMM_IN_PROGRESS`` - The key programming request is sent but KM ACK is not yet received.  Need RMM to invoke POLL() to retrieve the status.  
+``E_RMM_AGAIN`` - The RP KM interface is busy, and the call needs to be retried.   
 
 ### EL3_IDE_KEY_SET_STOP()
 
@@ -104,10 +104,10 @@ Stop the IDE stream. This interface is typically only used in tear down of the I
 
 **Return values**
 
-SUCCESS/ERROR  -  The call is successful or not.  
-INVALID_PARAMS - Arguments are not correct.  
-IN_PROGRESS -  The key programming request is sent but KM ACK is not yet received.  Need RMM to invoke POLL() to retrieve the status.  
-BUSY - The RP KM interface is busy and the call needs to be retried.  
+``E_RMM_OK``/ ``E_RMM_UNK`` -  The key programming is successful or not.  
+``E_RMM_INVAL`` - Arguments are not correct.  
+``E_RMM_IN_PROGRESS`` - The key programming request is sent but KM ACK is not yet received.  Need RMM to invoke POLL() to retrieve the status.  
+``E_RMM_AGAIN`` - The RP KM interface is busy, and the call needs to be retried.  
 
 ### EL3_IDE_KM_POLL()
 
@@ -122,7 +122,7 @@ Poll the RP KM interface for a previous request and consume the KM ACK status if
 
 **Return values**
 
-INVALID_PARAMS - Arguments are not correct.  
-NO_REQUEST  -  There is no pending IDE Request for this Stream ID.  
-IN_PROGRESS -  The IDE Request is still pending.  
-SUCCESS/ERROR - The IDE Ack status has been retrieved and shows SUCCESS or ERROR status.  
+``E_RMM_INVAL`` - Arguments are not correct. 
+``E_RMM_NO_PENDING_REQ``  -  There is no pending IDE Request for this Stream ID.  
+``E_RMM_IN_PROGRESS`` -  The IDE Request is still pending.  
+``E_RMM_OK``/ ``E_RMM_UNK`` - The IDE Ack status has been retrieved and shows SUCCESS or ERROR status.  
