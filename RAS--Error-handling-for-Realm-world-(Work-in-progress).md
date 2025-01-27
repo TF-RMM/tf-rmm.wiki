@@ -1,6 +1,15 @@
 # This is a work in progress.
 
+# RAS Primer
+
+[RAS Overview](https://developer.arm.com/documentation/107790/latest/)  
+[RAS Software Guide](https://developer.arm.com/documentation/109579/100?lang=en)  
+
+RAS terminology used later in the document can be found in the above 2 guides.
+
 # Terminology
+
+This document extends RAS handling to cover Realm world and it is necessary to expand the definition of some of the terms.
 
 The term **firmware** is used to signify all components in firmware ownership and includes EL3, RMM, and all of Secure world.
 The term **kernel** is used to signify the software entity responsible for overall management of system resources and in charge of scheduling VMs (including Realms). It runs in the NS world and manages RAS errors for VMs. This term is interchangeably used with the term **NS Host**.
