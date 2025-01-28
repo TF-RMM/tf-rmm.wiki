@@ -17,7 +17,7 @@ The following diagram shows the overall sequence for setting up IDE Selective st
 
 Once an IDE Stream is setup and running, it would be needed to update the keys used for the IDE Link. The following diagram shows the overall sequence for IDE Key refresh.
 
-![image](https://github.com/user-attachments/assets/36bdabd0-baf8-40c7-bf45-35e3982e20be)
+![ide_refresh](https://github.com/user-attachments/assets/8e636129-bc51-43fd-8039-e1bbbb0cc7e5)
 
 # EL3 - RMM SMC interface for Root Port Key management
 
