@@ -8,7 +8,9 @@ RMM needs to be know the location of DVSEC and IDE Capabilities of the Root port
 
 ## Overall sequence for IDE Stream setup
 
-The following diagram shows the overall sequence for setting up IDE Selective stream for a PCIe device. The below sequence assumes that EL3 implements blocking semantics for the SMC calls. Also note that sequence numbers 29 -34 is still under discussion.
+The following diagram shows the overall sequence for setting up IDE Selective stream for a PCIe device. The below sequence assumes that EL3 implements blocking semantics for the SMC calls. 
+
+** Note that sequence numbers 29 -34 is still under discussion.**
 
 ![ide_setup](https://github.com/user-attachments/assets/26adc9e6-f2b2-4982-b664-cac7382fb736)
 
@@ -45,7 +47,7 @@ If the IDE-KM is available and the request was programmed successfully, then the
 
 For this semantics, the EL3 is required to maintain some state for each supported Stream ID for a Root port as shown in the figure below.
 
-![image](https://github.com/user-attachments/assets/5416f9e5-3d00-45d8-925a-e25e342e34dd)
+![el3_state_ide](https://github.com/user-attachments/assets/68100eab-9134-49ed-b115-95f20fec3b12)
 
 Every time a request {KEY_PROG, SET_GO, SET_STOP} is sent, EL3 would transition the state corresponding to the Stream ID to IN_RPOGRESS. When a request status ACK is received on the IDE-KM interface, EL3 would populate the status (SUCCESS, ERROR) for the Stream ID and transition the state to REQUEST_ACK. This status can be retrieved using the POLL() API and this would transition the state back to NO_REQUEST state.
 
