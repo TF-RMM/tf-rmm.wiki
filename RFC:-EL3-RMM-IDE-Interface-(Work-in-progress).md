@@ -10,9 +10,7 @@ RMM needs to be know the location of DVSEC and IDE Capabilities of the Root port
 
 The following diagram shows the overall sequence for setting up IDE Selective stream for a PCIe device. The below sequence assumes that EL3 implements blocking semantics for the SMC calls. 
 
-** Note that sequence numbers 29 -34 is still under discussion.**
-
-![image](https://github.com/user-attachments/assets/a68cc2b1-5241-4c2c-b760-d38a6acb97f6)
+![image](https://github.com/user-attachments/assets/b3d52029-0b2b-470f-b021-25f5efd9d456)
 
 ## Overall sequence for IDE Key refresh
 
