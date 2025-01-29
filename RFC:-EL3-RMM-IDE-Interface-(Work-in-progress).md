@@ -53,6 +53,8 @@ Every time a request {KEY_PROG, SET_GO, SET_STOP} is sent, EL3 would transition 
 
 Since the state is maintained on a Stream ID basis, any further request to the same Stream ID after an ACK status is available but not retrieved will transition the state to IN_PROGRESS and the unretrieved ACK status will be reset. Also, any request to a Stream ID which is in IN_PROGRESS will return back to the caller with busy error (E_RMM_AGAIN).
 
+Note that the state machine is only necessary if EL3 to implement non-blocking semantics. Also see the description of POLL() API for the behavior in the blocking semantics case.
+
 ## EL3-RMM interface
 
 ### EL3_IDE_KEY_PROG()
@@ -132,3 +134,5 @@ Poll the RP KM interface for a previous request and consume the KM ACK status if
 ``E_RMM_NO_PENDING_REQ``  -  There is no pending IDE Request for this Stream ID.  
 ``E_RMM_IN_PROGRESS`` -  The IDE Request is still pending.  
 ``E_RMM_OK``/ ``E_RMM_FAULT`` - The IDE Ack status has been retrieved and shows SUCCESS or ERROR status.  
+
+The return is ``E_RMM_NO_PENDING_REQ`` in case EL3 implements blocking semantics for the request SMCs.
