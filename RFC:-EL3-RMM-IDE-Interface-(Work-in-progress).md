@@ -12,14 +12,14 @@ The following diagram shows the overall sequence for setting up IDE Selective st
 
 ** Note that sequence numbers 29 -34 is still under discussion.**
 
-![ide_setup](https://github.com/user-attachments/assets/26adc9e6-f2b2-4982-b664-cac7382fb736)
+![image](https://github.com/user-attachments/assets/a1b0fdc8-bb70-4536-b3d3-b4ddab798766)
 
 
 ## Overall sequence for IDE Key refresh
 
 Once an IDE Stream is setup and running, it would be needed to update the keys used for the IDE Link. The following diagram shows the overall sequence for IDE Key refresh.
 
-![ide_refresh](https://github.com/user-attachments/assets/8e636129-bc51-43fd-8039-e1bbbb0cc7e5)
+![image](https://github.com/user-attachments/assets/cf74cecb-717c-46ab-afa0-5e308d0b1bd3)
 
 # EL3 - RMM SMC interface for Root Port Key management
 
@@ -28,7 +28,7 @@ Once an IDE Stream is setup and running, it would be needed to update the keys u
 The RME System Architecture mandates the requirements for the IDE Key management (IDE-KM) interface hardware.  For the purpose of defining an EL3 ABI for programming this hardware, the following assumptions are made:
 
 1. Several Streams can be setup using a single IDE-KM interface for a Root Port. It is upto EL3 to ensure that suitable exclusives are in place to access this interface from multiple CPUs.
-2. If an IDE-KM interface is busy, then it is not possible to send a request on this interface. And in case the IDE-KM interface implements ACK replies for requests, then it is assumed that another request cannot be send till an ACK for a previous request has arrived.
+2. If an IDE-KM interface is busy, then it is not possible to send a request on this interface. And in case the IDE-KM interface implements ACK replies for requests, then it is assumed that another request cannot be send till an ACK for a previous request has arrived. EL3 will return E_RMM_AGAIN error in both cases.
 3. A single Stream ID is associated with one physical device. It is upto the caller to ensure that requests to a Stream ID are serialized and follow the proper sequence as mandated by the PCIe specification.
 4. It is possible for an IDE-KM interface to have some inherent delays to provide ACK reply to a request. These delays are bounded as per PCIe spec. This would mean that the EL3 SMC interface should support returning early prior to completion back to caller (non-blocking).
 
@@ -47,11 +47,11 @@ If the IDE-KM is available and the request was programmed successfully, then the
 
 For this semantics, the EL3 is required to maintain some state for each supported Stream ID for a Root port as shown in the figure below.
 
-![el3_state_ide](https://github.com/user-attachments/assets/68100eab-9134-49ed-b115-95f20fec3b12)
+![image](https://github.com/user-attachments/assets/f5609e02-d020-4662-a474-e73927a7002b)
 
-Every time a request {KEY_PROG, SET_GO, SET_STOP} is sent, EL3 would transition the state corresponding to the Stream ID to IN_RPOGRESS. When a request status ACK is received on the IDE-KM interface, EL3 would populate the status (SUCCESS, ERROR) for the Stream ID and transition the state to REQUEST_ACK. This status can be retrieved using the POLL() API and this would transition the state back to NO_REQUEST state.
+Every time a request {KEY_PROG, SET_GO, SET_STOP} is sent, EL3 would transition the state corresponding to the Stream ID to IN_PROGRESS. When a request status ACK is received on the IDE-KM interface, EL3 would populate the status (SUCCESS, ERROR) for the Stream ID and transition the state to REQUEST_ACKED. This status can be retrieved using the POLL() API and this would transition the state back to NO_REQUEST state.
 
-Since the state is maintained on a Stream ID basis, any further request to the same Stream ID before an ACK status is consumed will transition the state to IN_PROGRESS and any unconsumed ACK status will be reset.
+Since the state is maintained on a Stream ID basis, any further request to the same Stream ID after an ACK status is available but not retrieved will transition the state to IN_PROGRESS and the unretrieved ACK status will be reset. Also, any request to a Stream ID which is in IN_PROGRESS will return back to the caller with busy error (E_RMM_AGAIN).
 
 ## EL3-RMM interface
 
