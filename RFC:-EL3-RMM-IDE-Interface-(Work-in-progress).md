@@ -18,7 +18,7 @@ The following diagram shows the overall sequence for setting up IDE Selective st
 
 Once an IDE Stream is setup and running, it would be needed to update the keys used for the IDE Link. The following diagram shows the overall sequence for IDE Key refresh. The below sequence assumes that EL3 implements blocking semantics for the SMC calls. 
 
-![image](https://github.com/user-attachments/assets/83341c91-72ec-476b-b1d6-baef7819c997)
+![image](https://github.com/user-attachments/assets/09e183dd-3e6c-4645-a148-8abe6af22d3a)
 
 # EL3 - RMM SMC interface for Root Port Key management
 
