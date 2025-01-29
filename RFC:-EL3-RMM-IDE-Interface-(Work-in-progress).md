@@ -53,7 +53,7 @@ Every time a request {KEY_PROG, SET_GO, SET_STOP} is sent, EL3 would transition 
 
 Since the state is maintained on a Stream ID basis, any further request to the same Stream ID after an ACK status is available but not retrieved will transition the state to IN_PROGRESS and the unretrieved ACK status will be reset. Also, any request to a Stream ID which is in IN_PROGRESS will return back to the caller with busy error (E_RMM_AGAIN).
 
-Note that the state machine is only necessary if EL3 to implement non-blocking semantics. Also see the description of POLL() API for the behavior in the blocking semantics case.
+Note that the state machine is only necessary if EL3 implements non-blocking semantics. Also see the description of POLL() API.
 
 ## EL3-RMM interface
 
