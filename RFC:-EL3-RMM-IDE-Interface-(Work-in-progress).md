@@ -36,7 +36,7 @@ The EL3 IDE Key mgmt SMCs support both blocking and non-blocking semantics. It i
 
 ### a. Blocking semantics
 
-If the IDE-KM is available and the request was programmed successfully, then the request SMCs return SUCCESS or ERROR based on the status of the request.
+If the IDE-KM is available and the request was programmed successfully, then the request SMCs return ``E_RMM_OK`` or other error code based on the status of the request.
 
 ### b. Non-Blocking semantics
 
@@ -46,7 +46,7 @@ For this semantics, the EL3 is required to maintain some state for each supporte
 
 ![image](https://github.com/user-attachments/assets/f5609e02-d020-4662-a474-e73927a7002b)
 
-Every time a request {KEY_PROG, SET_GO, SET_STOP} is sent, EL3 would transition the state corresponding to the Stream ID to IN_PROGRESS. When a request status ACK is received on the IDE-KM interface, EL3 would populate the status (SUCCESS, ERROR) for the Stream ID and transition the state to REQUEST_ACKED. This status can be retrieved using the POLL() API and this would transition the state back to NO_REQUEST state.
+Every time a request {KEY_PROG, SET_GO, SET_STOP} is sent, EL3 would transition the state corresponding to the Stream ID to IN_PROGRESS. When a request status ACK is received on the IDE-KM interface, EL3 would populate the status (SUCCESS, FAILURE) for the Stream ID and transition the state to REQUEST_ACKED. This status can be retrieved using the POLL() API and this would transition the state back to NO_REQUEST state.
 
 Since the state is maintained on a Stream ID basis, any further request to the same Stream ID after an ACK status is available but not retrieved will transition the state to IN_PROGRESS and the unretrieved ACK status will be reset. Also, any request to a Stream ID which is in IN_PROGRESS will return back to the caller with busy error (E_RMM_AGAIN).
 
@@ -130,6 +130,6 @@ Poll the RP KM interface for a previous request and consume the KM ACK status if
 ``E_RMM_INVAL`` - Arguments are not correct.  
 ``E_RMM_NO_PENDING_REQ``  -  There is no pending IDE Request for this Stream ID.  
 ``E_RMM_IN_PROGRESS`` -  The IDE Request is still pending.  
-``E_RMM_OK``/ ``E_RMM_FAULT`` - The IDE Ack status has been retrieved and shows SUCCESS or ERROR status.  
+``E_RMM_OK``/ ``E_RMM_FAULT`` - The IDE Ack status for the Stream ID is retrieved. E_RMM_OK means the ACK status is SUCCESS and E_RMM_FAULT means the ACK status is FAILURE.
 
 The return is ``E_RMM_NO_PENDING_REQ`` in case EL3 implements blocking semantics for the request SMCs.
