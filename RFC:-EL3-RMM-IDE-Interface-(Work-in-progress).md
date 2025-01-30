@@ -46,7 +46,7 @@ For this semantics, the EL3 is required to maintain some state for each supporte
 
 ![image](https://github.com/user-attachments/assets/f5609e02-d020-4662-a474-e73927a7002b)
 
-Every time a request {KEY_PROG, SET_GO, SET_STOP} is sent, EL3 would transition the state corresponding to the Stream ID to IN_PROGRESS. When a request status ACK is received on the IDE-KM interface, EL3 would populate the status (SUCCESS, FAILURE) for the Stream ID and transition the state to REQUEST_ACKED. This status can be retrieved using the POLL() API and this would transition the state back to NO_REQUEST state.
+Every time a request {KeyProg, KeySetGo, KeySetStop} is sent, EL3 would transition the state corresponding to the Stream ID to IN_PROGRESS. When a request status ACK is received on the IDE-KM interface, EL3 would populate the status (SUCCESS, FAILURE) for the Stream ID and transition the state to REQUEST_ACKED. This status can be retrieved using the POLL() API and this would transition the state back to NO_REQUEST state.
 
 Since the state is maintained on a Stream ID basis, any further request to the same Stream ID after an ACK status is available but not retrieved will transition the state to IN_PROGRESS and the unretrieved ACK status will be reset. Also, any request to a Stream ID which is in IN_PROGRESS will return back to the caller with busy error (``E_RMM_AGAIN``).
 
