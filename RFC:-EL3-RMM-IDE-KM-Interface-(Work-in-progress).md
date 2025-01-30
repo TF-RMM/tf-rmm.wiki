@@ -94,7 +94,7 @@ Stop the IDE stream. This interface is typically only used in tear down of the I
 
 ## Non Blocking Semantics for EL3-RMM IDE KM Interface
 
-** Note that this section is still un discussion **
+** Note that this section is under discussion **
 
 The EL3 IDE Key mgmt SMCs may support both blocking and non-blocking semantics. It is upto the platform to choose the required behavior based on delays expected for IDE-KM interface requests. 
 
