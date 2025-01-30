@@ -27,7 +27,7 @@ The RME System Architecture mandates the requirements for the IDE Key management
 1. Several Streams can be setup using a single IDE-KM interface for a Root Port. It is upto EL3 to ensure that suitable exclusives are in place to access this interface from multiple CPUs.
 2. If an IDE-KM interface is busy, then it is not possible to send a request on this interface. And in case the IDE-KM interface implements ACK replies for requests, then it is assumed that another request cannot be send till an ACK for a previous request has arrived. EL3 will return busy error ``E_RMM_AGAIN`` in both cases.
 3. A single Stream ID is associated with one physical device. It is upto the caller to ensure that requests to a Stream ID are serialized and follow the proper sequence as mandated by the PCIe specification.
-4. We expect most platforms to implement MMIO based IDE-RM interface. But it is possible for an IDE-KM interface to be implemented over SPDM and therefore have some inherent delays to provide ACK reply to a request. These delays are bounded as per PCIe spec. This would mean that the EL3 SMC interface may need to support returning early prior to completion back to caller. See (non-blocking semantics section)[#non-blocking-semantics-for-el3-rmm-ide-interface] below.
+4. We expect most platforms to implement MMIO based IDE-RM interface. But it is possible for an IDE-KM interface to be implemented over SPDM and therefore have some inherent delays to provide ACK reply to a request. These delays are bounded as per PCIe spec. This would mean that the EL3 SMC interface may need to support returning early prior to completion back to caller. See [non-blocking semantics section](#non-blocking-semantics-for-el3-rmm-ide-interface) below.
 
 ## Design
 
