@@ -24,9 +24,9 @@ Once an IDE Stream is setup and running, it would be needed to update the keys u
 
 The RME System Architecture mandates the requirements for the IDE Key management (IDE-KM) interface hardware.  For the purpose of defining an EL3 ABI for programming this hardware, the following assumptions are made:
 
-1. Several Streams can be setup using a single IDE-KM interface for a Root Port. It is upto EL3 to ensure that suitable exclusives are in place to access this interface from multiple CPUs.
-2. If an IDE-KM interface is busy, then it is not possible to send a request on this interface. And in case the IDE-KM interface implements ACK replies for requests, then it is assumed that another request cannot be send till an ACK for a previous request has arrived. EL3 will return busy error code ``E_RMM_AGAIN`` in both cases.
-3. A single Stream ID is associated with one physical device. It is upto the caller to ensure that requests to a Stream ID are serialized and follow the proper sequence as mandated by the PCIe specification.
+1. Several Streams can be setup using a single IDE-KM interface for a Root Port. It is up to EL3 to ensure that suitable exclusives are in place to access this interface from multiple CPUs.
+2. If an IDE-KM interface is busy, then it is not possible to send a request on this interface. And in case the IDE-KM interface implements ACK replies for requests, then it is assumed that another request cannot be sent till an ACK for a previous request has arrived. EL3 will return busy error code ``E_RMM_AGAIN`` in both cases.
+3. A single Stream ID is associated with one physical device. It is up to the caller to ensure that requests to a Stream ID are serialized and follow the proper sequence as mandated by the PCIe specification.
 4. We expect most platforms to implement MMIO based IDE-RM interface. But it is possible for an IDE-KM interface to be implemented over SPDM and therefore have some inherent delays to provide ACK reply to a request. These delays are bounded as per PCIe spec. This would mean that the EL3 SMC interface may need to support returning early prior to completion back to caller. See [non-blocking semantics section](#non-blocking-semantics-for-el3-rmm-ide-km-interface) below.
 
 ## Design
@@ -96,7 +96,7 @@ Stop the IDE stream. This SMC is typically only used in tear down of the IDE Str
 
 ** Note that this section is under discussion **
 
-The EL3 IDE Key mgmt SMCs may support both blocking and non-blocking semantics. It is upto the platform to choose the required behavior based on delays expected for IDE-KM interface requests.
+The EL3 IDE Key mgmt SMCs may support both blocking and non-blocking semantics. It is up to the platform to choose the required behavior based on delays expected for IDE-KM interface requests.
 
 For non-blocking semantics, EL3 is required to maintain some state for each supported Stream ID for a Root port. A new return code ``E_RMM_IN_PROGRESS`` is returned by each request SMC if it returns early prior to completion and new EL3_IDE_KM_POLL() SMC is added to poll the completion status..
 
