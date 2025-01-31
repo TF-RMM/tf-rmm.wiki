@@ -35,7 +35,7 @@ The EL3 IDE Key mgmt SMCs are blocking, i.e they run to completion. In case the 
 
 ## EL3-RMM IDE KM interface
 
-### EL3_IDE_KEY_PROG()
+### 1. EL3_IDE_KEY_PROG()
 
 Set the key/IV info for a stream. The key is 256 bits and IV is 96 bits. The caller needs to call this SMC to program this key to the {Rx, Tx} ports and for each sub-stream corresponding to a single keyset.
 
@@ -58,7 +58,7 @@ Set the key/IV info for a stream. The key is 256 bits and IV is 96 bits. The cal
 ``E_RMM_INVAL`` - Arguments are not correct.  
 ``E_RMM_AGAIN`` - The RP KM interface is busy, and the call needs to be retried.  
 
-### EL3_IDE_KEY_SET_GO()
+### 2. EL3_IDE_KEY_SET_GO()
 
 Activate the IDE stream once all the keys have been programmed. The caller needs to ensure that the corresponding EL3_IDE_KEY_PROG() has succeeded prior to this call.
 
@@ -75,7 +75,7 @@ Activate the IDE stream once all the keys have been programmed. The caller needs
 ``E_RMM_INVAL`` - Arguments are not correct.  
 ``E_RMM_AGAIN`` - The RP KM interface is busy, and the call needs to be retried.   
 
-### EL3_IDE_KEY_SET_STOP()
+### 3. EL3_IDE_KEY_SET_STOP()
 
 Stop the IDE stream. This SMC is typically only used in tear down of the IDE Stream.
 
@@ -102,15 +102,15 @@ For this semantics, the EL3 is required to maintain some state for each supporte
 
 ![image](https://github.com/user-attachments/assets/f5609e02-d020-4662-a474-e73927a7002b)
 
-On receipt of a request SMC for a particular Stream ID, EL3 transmits the IDE KM request to the Root Port. In order to return early prior to completion, EL3 transitions the state corresponding to the Stream ID to IN_PROGRESS and returns ``E_RMM_IN_PROGRESS`` back to the caller. When the ACK status reply is received on the IDE KM interface, EL3 records the completion status (SUCCESS, FAILURE) for the Stream ID and transitions the Stream ID state to REQUEST_ACKED [1].
+On receipt of a request SMC for a particular Stream ID, EL3 transmits the IDE KM request to the Root Port. In order to return early prior to completion, EL3 transitions the Stream ID state to IN_PROGRESS and returns ``E_RMM_IN_PROGRESS`` back to the caller. When the ACK status reply is finally received on the IDE KM interface, EL3 records the completion status (SUCCESS, FAILURE) for the Stream ID and transitions the Stream ID state to REQUEST_ACKED [1].
 
-This completion status for the Stream ID can be retrieved using the EL3_IDE_KM_POLL() SMC and once the completion status has been retrieved, EL3 would transition the state back to NO_REQUEST state.
+This completion status for the Stream ID can be retrieved using the EL3_IDE_KM_POLL() SMC and once the completion status has been retrieved, EL3 would transition the Stream ID state back to NO_REQUEST state.
 
-Since the state is maintained on a Stream ID basis, any further request to the same Stream ID after a completion status is available but not retrieved (i.e in REQUEST_ACKED state) will transition the state to IN_PROGRESS and the completion status will be reset. Note that, as mentioned in Assumptions (2), if the IDE KM interface is awaiting an ACK status reply, then the IDE KM interface cannot accept new requests and hence any request SMC during this time will return back to the caller with busy error (``E_RMM_AGAIN``).
+Since the state is maintained on a Stream ID basis, any further request to the same Stream ID after a completion status is available but not retrieved (i.e in REQUEST_ACKED state) will transition the state to IN_PROGRESS and the completion status will be reset. Note that, as mentioned in Assumptions (2), when the IDE KM interface is awaiting an ACK status reply, the IDE KM interface cannot accept new requests and hence any request SMC during this time will return back to the caller with busy error (``E_RMM_AGAIN``).
 
 [1] EL3 does not have an independent execution context. It always executes in the context of a request SMC or the EL3_IDE_KM_POLL() API, so the receipt of the ACK status reply happens in this execution context.
 
-### EL3_IDE_KM_POLL()
+### 4. EL3_IDE_KM_POLL()
 
 Poll/Retrieve the completion status of the last request SMC. This SMC is only needed when the request SMC is implementing non-blocking semantics. When request SMC implements blocking semantics, this SMC always return ``E_RMM_NO_PENDING_REQ``.
 
