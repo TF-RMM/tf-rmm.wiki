@@ -8,9 +8,9 @@ RMM needs to be know the location of DVSEC and IDE Capabilities of the Root port
 
 ## Overall sequence for IDE Stream setup
 
-The following diagram shows the overall sequence for setting up IDE Selective stream for a PCIe device. The below sequence assumes that EL3 implements blocking semantics for the SMC calls. 
+The following diagram shows the overall sequence for setting up IDE Selective stream for a PCIe device. The below sequence assumes that EL3 implements blocking semantics for the SMC calls. Also note that every communication by RMM to the Device via SPDM session involves a switch back to NS Host and another invocation of RMI_PDEV_COMMUNICATE() API from Host but, for simplicity, the sequence shows direct message from RMM to Device.
 
-![image](https://github.com/user-attachments/assets/b3d52029-0b2b-470f-b021-25f5efd9d456)
+![image](https://github.com/user-attachments/assets/7352b50a-506e-4126-91d6-d0437c61dbc5)
 
 ## Overall sequence for IDE Key refresh
 
@@ -44,7 +44,7 @@ Set the key/IV info for a stream and stream ID. The key is 256 bits and IV is 96
 | X0  | FID  |      |      |
 | X1  | ECAM address | ulong | Identify the root complex (RC). |
 | X2  | RP ID        | ulong | Identify the RP within the RC   |
-| X3  | Keyset [13]: Dir[12]: Substream[11:9]: Stream ID [8:0] | ulong | IDE selective stream informationKey set: can be 0 or 1unused bits MBZ. |
+| X3  | Keyset [12]: Dir[11]: Substream[10:8]: Stream ID [7:0] | ulong | IDE selective stream informationKey set: can be 0 or 1unused bits MBZ. |
 | X4  | KeqQW0       | ulong | Quad word of key [63:0]         |
 | X5  | KeyQW1       | ulong | Quad word of key [127:64]       |
 | X6  | KeyQW2       | ulong | Quad word of key [191:128]      |
@@ -67,7 +67,7 @@ Activate the IDE stream once all the keys have been programmed. The caller needs
 | X0    | FID  |      |      |  
 | X1    | ECAM address | ulong | Identify the root complex (RC). |
 | X2    | RP ID        | ulong | Identify the RP within the RC   |
-| X3    | Keyset [13]: Dir[12]: Substream[11:9]: Stream ID [8:0] | ulong | IDE selective stream information |
+| X3    | Keyset [12]: Dir[11]: Substream[10:8]: Stream ID [7:0] | ulong | IDE selective stream information |
 
 **Return values**
 
@@ -84,7 +84,7 @@ Stop the IDE stream. This interface is typically only used in tear down of the I
 | X0  | FID  |      |      |
 | X1  | ECAM address | ulong | Identify the root complex (RC). |
 | X2  | RP ID        | ulong | Identify the RP within the RC   |    
-| X3  | Keyset [13]: Dir[12]: Substream[11:9]: Stream ID [8:0] | ulong | IDE selective stream information |
+| X3  | Keyset [12]: Dir[11]: Substream[10:8]: Stream ID [7:0] | ulong | IDE selective stream information |
 
 **Return values**
 
