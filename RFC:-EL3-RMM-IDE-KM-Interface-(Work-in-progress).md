@@ -98,7 +98,7 @@ Stop the IDE stream. This interface is typically only used in tear down of the I
 
 The EL3 IDE Key mgmt SMCs may support both blocking and non-blocking semantics. It is upto the platform to choose the required behavior based on delays expected for IDE-KM interface requests. 
 
-For this semantics, the EL3 is required to maintain some state for each supported Stream ID for a Root port. A new return code ``E_RMM_IN_PROGRESS`` is added to each request SMC and new EL3_IDE_KM_POLL() SMC is added to poll the request Ack status.
+For this semantics, the EL3 is required to maintain some state for each supported Stream ID for a Root port. A new return code ``E_RMM_IN_PROGRESS`` is returned by each request SMC if it returns early prior to completion and new EL3_IDE_KM_POLL() SMC is added to poll the request Ack status.
 
 ![image](https://github.com/user-attachments/assets/f5609e02-d020-4662-a474-e73927a7002b)
 
