@@ -108,7 +108,7 @@ This completion status for the Stream ID can be retrieved using the EL3_IDE_KM_P
 
 Since the state is maintained on a Stream ID basis, any further request to the same Stream ID after a completion status is available but not retrieved (i.e in REQUEST_ACKED state) will transition the state to IN_PROGRESS and the completion status will be reset. Note that, as mentioned in Assumptions (2), when the IDE KM interface is awaiting an ACK status reply, the IDE KM interface cannot accept new requests and hence any request SMC during this time will return back to the caller with busy error (``E_RMM_AGAIN``).
 
-> [1] EL3 does not have an independent execution context. It always executes in the context of a request SMC or the EL3_IDE_KM_POLL() API, so the receipt of the ACK status reply happens in this execution context.
+> [1] EL3 does not have an independent execution context. The receipt of the ACK status reply happens in the execution context of a request SMC or the EL3_IDE_KM_POLL() API.
 
 ### 4. EL3_IDE_KM_POLL()
 
