@@ -37,7 +37,7 @@ The EL3 IDE Key mgmt SMCs are blocking, i.e they run to completion. In case the 
 
 ### EL3_IDE_KEY_PROG()
 
-Set the key/IV info for a stream and stream ID. The key is 256 bits and IV is 96 bits. EL3 would need to program this key to the {Rx, Tx} ports and for each sub-stream corresponding to a single keyset.
+Set the key/IV info for a stream. The key is 256 bits and IV is 96 bits. The caller needs to call this SMC to program this key to the {Rx, Tx} ports and for each sub-stream corresponding to a single keyset.
 
 | Reg | Name | Type | Desc |
 | --- | ---  | ---  | ---  |
@@ -77,7 +77,7 @@ Activate the IDE stream once all the keys have been programmed. The caller needs
 
 ### EL3_IDE_KEY_SET_STOP()
 
-Stop the IDE stream. This interface is typically only used in tear down of the IDE Stream.
+Stop the IDE stream. This SMC is typically only used in tear down of the IDE Stream.
 
 | Reg | Name | Type | Desc |
 | --- | ---  | ---  | ---  |
@@ -112,7 +112,7 @@ Since the state is maintained on a Stream ID basis, any further request to the s
 
 ### EL3_IDE_KM_POLL()
 
-Poll/Retrieve the completion status of the last request SMC to a IDE Stream ID of a Root port. This SMC is only needed when the request SMC is implementing non-blocking semantics. In case of blocking semantics for the request SMCs, this SMC always return ``E_RMM_NO_PENDING_REQ``.
+Poll/Retrieve the completion status of the last request SMC. This SMC is only needed when the request SMC is implementing non-blocking semantics. When request SMC implements blocking semantics, this SMC always return ``E_RMM_NO_PENDING_REQ``.
 
 | Reg | Name | Type | Desc |
 | --- | ---  | ---  | ---  |
