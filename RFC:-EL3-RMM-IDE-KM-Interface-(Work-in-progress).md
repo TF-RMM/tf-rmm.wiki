@@ -112,7 +112,7 @@ Since the state is maintained on a Stream ID basis, any further request to the s
 
 ### EL3_IDE_KM_POLL()
 
-Poll/Retrieve the IDE KM ACK status of the last request SMC to a Stream ID. This SMC is only needed when the request SMC is implementing non-blocking semantics. In case of blocking semantics for the request SMCs, this SMC always return ``E_RMM_NO_PENDING_REQ``.
+Poll/Retrieve the completion status of the last request SMC to a IDE Stream ID of a Root port. This SMC is only needed when the request SMC is implementing non-blocking semantics. In case of blocking semantics for the request SMCs, this SMC always return ``E_RMM_NO_PENDING_REQ``.
 
 | Reg | Name | Type | Desc |
 | --- | ---  | ---  | ---  |
@@ -125,5 +125,5 @@ Poll/Retrieve the IDE KM ACK status of the last request SMC to a Stream ID. This
 
 ``E_RMM_INVAL`` - Arguments are not correct.  
 ``E_RMM_NO_PENDING_REQ``  -  There is no pending IDE KM Request for this Stream ID.  
-``E_RMM_IN_PROGRESS`` -  The IDE KM ACK status is still pending.  
-``E_RMM_OK``/ ``E_RMM_FAULT`` - The IDE KM ACK status for the Stream ID is retrieved. E_RMM_OK means the previous request completed successfully and E_RMM_FAULT means the request failed.
+``E_RMM_IN_PROGRESS`` -  The IDE KM ACK status for the Stream ID is still pending.  
+``E_RMM_OK``/ ``E_RMM_FAULT`` - The completion status for the Stream ID is retrieved. E_RMM_OK means the previous request completed successfully and E_RMM_FAULT means the request failed.
