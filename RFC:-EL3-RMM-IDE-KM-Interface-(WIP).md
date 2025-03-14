@@ -27,11 +27,26 @@ The RME System Architecture mandates the requirements for the IDE Key management
 1. Several Streams can be setup using a single IDE-KM interface for a Root Port. It is up to EL3 to ensure that suitable exclusives are in place to access this interface from multiple CPUs.
 2. If an IDE-KM interface is busy, then it is not possible to send a request on this interface. And in case the IDE-KM interface implements ACK replies for requests, then it is assumed that another request cannot be sent till an ACK for a previous request has arrived. EL3 will return busy error code ``E_RMM_AGAIN`` in both cases.
 3. A single Stream ID is associated with one physical device. It is up to the caller to ensure that requests to a Stream ID are serialized and follow the proper sequence as mandated by the PCIe specification.
-4. We expect most platforms to implement MMIO based IDE-RM interface. But it is possible for an IDE-KM interface to be implemented over SPDM and therefore have some inherent delays to provide ACK reply to a request. These delays are bounded as per PCIe spec. This would mean that the EL3 SMC interface may need to support returning early prior to completion back to caller. See [non-blocking semantics section](#non-blocking-semantics-for-el3-rmm-ide-km-interface) below.
+4. We expect most platforms to implement MMIO based IDE-RM interface. But it is possible for an IDE-KM for the Root port over a transport that involve request and response messages and this could have some inherent delays involved. This would mean that the EL3 SMC interface may need to support returning early prior to completion back to caller. Hence it is expected that the interface need to support returning early prior to completion back to caller (non-blocking).
 
 ## Design
 
-The EL3 IDE Key mgmt SMCs are blocking, i.e they run to completion. In case the IDE-KM hardware interface is busy, it is recommended for the request SMC to return back to the caller with busy error code ``E_RMM_AGAIN``. If the IDE-KM is available and the request was programmed successfully, then the request SMCs return ``E_RMM_OK`` or other error code based on the status of the request.
+The EL3 IDE Key mgmt SMCs can blocking (run to completion) or non-blocking (return prior to completion). It is upto the platform to choose the required behavior based on delays expected for IDE-KM interface requests. If the IDE-KM is available, the request was programmed successfully, then the request SMCs return ``E_RMM_OK`` or other error code based on the status of the request.
+
+In case the IDE-KM hardware interface is busy or there is delay in the request it is recommended for the request SMC to return back to the caller with busy error code ``E_RMM_AGAIN``. The caller needs to try the same IDE KM request again later.
+
+For non-blocking semantics, EL3 is required to maintain some state for each supported Stream ID for a Root port. A new return code ``E_RMM_IN_PROGRESS`` is returned by each request SMC if it returns early prior to completion and new EL3_IDE_KM_POLL() SMC is added to poll the completion status..
+
+![image](https://github.com/user-attachments/assets/f5609e02-d020-4662-a474-e73927a7002b)
+
+On receipt of a request SMC for a particular Stream ID, EL3 transmits the IDE KM request to the Root Port. In order to return early prior to completion, EL3 transitions the Stream ID state to IN_PROGRESS and returns ``E_RMM_IN_PROGRESS`` back to the caller. When the ACK status reply is finally received on the IDE KM interface, EL3 records the completion status (SUCCESS, FAILURE) for the Stream ID and transitions the Stream ID state to REQUEST_ACKED [1].
+
+This completion status for the Stream ID can be retrieved using the EL3_IDE_KM_POLL() SMC and once the completion status has been retrieved, EL3 would transition the Stream ID state back to NO_REQUEST state.
+
+Since the state is maintained on a Stream ID basis, any further request to the same Stream ID after a completion status is available but not retrieved (i.e in REQUEST_ACKED state) will transition the state to IN_PROGRESS and the completion status will be reset. Note that, as mentioned in Assumptions (2), when the IDE KM interface is awaiting an ACK status reply, the IDE KM interface cannot accept new requests and hence any request SMC during this time will return back to the caller with busy error (``E_RMM_AGAIN``).
+
+> [1] EL3 does not have an independent execution context. The receipt of the ACK status reply happens in the execution context of a request SMC or the EL3_IDE_KM_POLL() API.
+
 
 ## EL3-RMM IDE KM interface
 
@@ -56,7 +71,8 @@ Set the key/IV info for a stream. The key is 256 bits and IV is 96 bits. The cal
 
 ``E_RMM_OK``/ ``E_RMM_FAULT`` -  The key programming is successful or not.  
 ``E_RMM_INVAL`` - Arguments are not correct.  
-``E_RMM_AGAIN`` - The RP KM interface is busy, and the call needs to be retried.  
+``E_RMM_AGAIN`` - The RP KM interface is busy, and the call needs to be retried.
+``E_RMM_IN_PROGRESS`` - The request has been sent. The completion status needs to be queried using EL3_IDE_KM_POLL().
 
 ### 2. EL3_IDE_KEY_SET_GO()
 
@@ -73,7 +89,8 @@ Activate the IDE stream once all the keys have been programmed. The caller needs
 
 ``E_RMM_OK``/ ``E_RMM_FAULT`` -  The key programming is successful or not.  
 ``E_RMM_INVAL`` - Arguments are not correct.  
-``E_RMM_AGAIN`` - The RP KM interface is busy, and the call needs to be retried.   
+``E_RMM_AGAIN`` - The RP KM interface is busy, and the call needs to be retried.
+``E_RMM_IN_PROGRESS`` - The request has been sent. The completion status needs to be queried using EL3_IDE_KM_POLL().
 
 ### 3. EL3_IDE_KEY_SET_STOP()
 
@@ -90,25 +107,8 @@ Stop the IDE stream. This SMC is typically only used in tear down of the IDE Str
 
 ``E_RMM_OK``/ ``E_RMM_FAULT`` -  The key programming is successful or not.  
 ``E_RMM_INVAL`` - Arguments are not correct.  
-``E_RMM_AGAIN`` - The RP KM interface is busy, and the call needs to be retried.  
-
-## Non Blocking Semantics for EL3-RMM IDE KM Interface
-
-** Note that this section is under discussion **
-
-The EL3 IDE Key mgmt SMCs may support both blocking and non-blocking semantics. It is up to the platform to choose the required behavior based on delays expected for IDE-KM interface requests.
-
-For non-blocking semantics, EL3 is required to maintain some state for each supported Stream ID for a Root port. A new return code ``E_RMM_IN_PROGRESS`` is returned by each request SMC if it returns early prior to completion and new EL3_IDE_KM_POLL() SMC is added to poll the completion status..
-
-![image](https://github.com/user-attachments/assets/f5609e02-d020-4662-a474-e73927a7002b)
-
-On receipt of a request SMC for a particular Stream ID, EL3 transmits the IDE KM request to the Root Port. In order to return early prior to completion, EL3 transitions the Stream ID state to IN_PROGRESS and returns ``E_RMM_IN_PROGRESS`` back to the caller. When the ACK status reply is finally received on the IDE KM interface, EL3 records the completion status (SUCCESS, FAILURE) for the Stream ID and transitions the Stream ID state to REQUEST_ACKED [1].
-
-This completion status for the Stream ID can be retrieved using the EL3_IDE_KM_POLL() SMC and once the completion status has been retrieved, EL3 would transition the Stream ID state back to NO_REQUEST state.
-
-Since the state is maintained on a Stream ID basis, any further request to the same Stream ID after a completion status is available but not retrieved (i.e in REQUEST_ACKED state) will transition the state to IN_PROGRESS and the completion status will be reset. Note that, as mentioned in Assumptions (2), when the IDE KM interface is awaiting an ACK status reply, the IDE KM interface cannot accept new requests and hence any request SMC during this time will return back to the caller with busy error (``E_RMM_AGAIN``).
-
-> [1] EL3 does not have an independent execution context. The receipt of the ACK status reply happens in the execution context of a request SMC or the EL3_IDE_KM_POLL() API.
+``E_RMM_AGAIN`` - The RP KM interface is busy, and the call needs to be retried.
+``E_RMM_IN_PROGRESS`` - The request has been sent. The completion status can be queried using EL3_IDE_KM_POLL() although not mandatory as this command should disable an IDE Stream.
 
 ### 4. EL3_IDE_KM_POLL()
 
