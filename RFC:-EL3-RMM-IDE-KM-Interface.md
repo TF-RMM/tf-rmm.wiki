@@ -33,11 +33,11 @@ The RME System Architecture mandates the requirements for the IDE Key management
 
 The EL3 IDE Key mgmt SMCs can blocking (run to completion) or non-blocking (return prior to completion). It is upto the platform to choose the required behavior based on delays expected for IDE-KM interface requests. In the blocking mode, once the request is programmed, then the request SMCs return ``E_RMM_OK`` or other error code based on the status of the request.
 
-In the non-blocking mode, EL3 can queue the request SMC and return back to the caller with in-progress error code ``E_RMM_INPROGRESS``. The caller needs to pull the response using ``RMMD_IDE_KM_PULL_RESPONSE`` SMC and this response could correspond to the request from current caller or a request from another caller. It is upto the caller to do the necessary to populate the response to the correct request. To facilitate this, callers can make use of 2 arguments {``request_id``, ``cookie``} as part of the request and this will be passed through to the corresponding response when pulled. Note that ``E_RMM_AGAIN`` error can be returned if EL3 finds that the request-response queue is full and needs the caller to retry the request again. The caller can issue ``RMMD_IDE_KM_PULL_RESPONSE`` SMC to free up the EL3 queue and it is recommended to pull a response before re-trying the same request again.
+In the non-blocking mode, EL3 can queue the request SMC and return back to the caller with in-progress error code ``E_RMM_INPROGRESS``. The caller needs to pull the response using ``RMM_IDE_KM_PULL_RESPONSE`` SMC and this response could correspond to the request from current caller or a request from another caller. It is upto the caller to do the necessary to populate the response to the correct request. To facilitate this, callers can make use of 2 arguments {``request_id``, ``cookie``} as part of the request and this will be passed through to the corresponding response when pulled. Note that ``E_RMM_AGAIN`` error can be returned if EL3 finds that the request-response queue is full and needs the caller to retry the request again. The caller can issue ``RMM_IDE_KM_PULL_RESPONSE`` SMC to free up the EL3 queue and it is recommended to pull a response before re-trying the same request again.
 
 ## EL3-RMM IDE KM interface
 
-### 1. RMMD_IDE_KEY_PROG()
+### 1. RMM_IDE_KEY_PROG()
 
 Set the key/IV info for a stream. The key is 256 bits and IV is 96 bits. The caller needs to call this SMC to program this key to the {Rx, Tx} ports and for each sub-stream corresponding to a single keyset.
 
@@ -61,11 +61,11 @@ Set the key/IV info for a stream. The key is 256 bits and IV is 96 bits. The cal
 ``E_RMM_OK`` - The key programming is successful.  
 ``E_RMM_FAULT`` -  The key programming is not successful.  
 ``E_RMM_INVAL`` - Arguments are not correct.  
-``E_RMM_UNK`` - Unknown error 
+``E_RMM_UNK`` - Unknown error.  
 ``E_RMM_AGAIN`` - Returned only for non-blocking mode. IDE-KM interface is busy or the request queue is full. The caller needs to retry again.        
-``E_RMM_INPROGRESS`` -  Returned only for non-blocking mode. The caller must issue ``RMMD_IDE_KM_PULL_RESPONSE`` SMC to pull the response.
+``E_RMM_INPROGRESS`` -  Returned only for non-blocking mode. The caller must issue ``RMM_IDE_KM_PULL_RESPONSE`` SMC to pull the response.
 
-### 2. RMMD_IDE_KEY_SET_GO()
+### 2. RMM_IDE_KEY_SET_GO()
 
 Activate the IDE stream once all the keys have been programmed. The caller needs to ensure that the corresponding EL3_IDE_KEY_PROG() has succeeded prior to this call.
 
@@ -83,11 +83,11 @@ Activate the IDE stream once all the keys have been programmed. The caller needs
 ``E_RMM_OK`` - The key set go is successful.  
 ``E_RMM_FAULT`` -  The key set go is not successful.    
 ``E_RMM_INVAL`` - Arguments are not correct.  
-``E_RMM_UNK`` - Unknown error 
-``E_RMM_AGAIN`` - Returned only for non-blocking mode. EL3 is busy or the EL3 queue is full. The caller needs to retry again.        
-``E_RMM_INPROGRESS`` -  Returned only for non-blocking mode. The caller must issue ``RMMD_IDE_KM_PULL_RESPONSE`` SMC to pull the response.
+``E_RMM_UNK`` - Unknown error.  
+``E_RMM_AGAIN`` - Returned only for non-blocking mode. IDE-KM interface is busy or the request queue is full. The caller needs to retry again.        
+``E_RMM_INPROGRESS`` -  Returned only for non-blocking mode. The caller must issue ``RMM_IDE_KM_PULL_RESPONSE`` SMC to pull the response.
 
-### 3. RMMD_IDE_KEY_SET_STOP()
+### 3. RMM_IDE_KEY_SET_STOP()
 
 Stop the IDE stream. This SMC is typically only used in tear down of the IDE Stream.
 
@@ -105,12 +105,12 @@ Stop the IDE stream. This SMC is typically only used in tear down of the IDE Str
 ``E_RMM_OK`` - The key set stop is successful.  
 ``E_RMM_FAULT`` -  The key set stop is not successful.    
 ``E_RMM_INVAL`` - Arguments are not correct.  
-``E_RMM_UNK`` - Unknown error 
-``E_RMM_AGAIN`` - Returned only for non-blocking mode. EL3 is busy or the EL3 queue is full. The caller needs to retry again.        
-``E_RMM_INPROGRESS`` -  Returned only for non-blocking mode. The caller must issue ``RMMD_IDE_KM_PULL_RESPONSE`` SMC to pull the response.
+``E_RMM_UNK`` - Unknown error.  
+``E_RMM_AGAIN`` - Returned only for non-blocking mode. IDE-KM interface is busy or the request queue is full. The caller needs to retry again.        
+``E_RMM_INPROGRESS`` -  Returned only for non-blocking mode. The caller must issue ``RMM_IDE_KM_PULL_RESPONSE`` SMC to pull the response.
 
 
-### 4. RMMD_IDE_KM_PULL_RESPONSE()
+### 4. RMM_IDE_KM_PULL_RESPONSE()
 
 Retrieve a response for a non-blocking IDE-KM SMC request. The response may correspond to the any of last pending request SMCs. It is upto the caller to identify the corresponding request and populate the response. 
 
@@ -129,7 +129,7 @@ For blocking semantics, this SMC always returns ``E_RMM_UNK``.
 
 | Reg | Name | Type | Desc |
 | --- | ---  | ---  | ---  |
-| X0  | result | ulong |  ``E_RMM_OK`` -  The IDE KM request is successful or not. <br /> ``E_RMM_FAULT`` - The IDE KM request is not successful.<br />``E_RMM_INVAL`` - Arguments are not correct.<br />``E_RMM_UNK`` - Unknown error.<br />``E_RMM_AGAIN`` - EL3 queue is empty. No response available.  |
+| X0  | result | ulong |  ``E_RMM_OK`` -  The IDE KM request is successful or not. <br /> ``E_RMM_FAULT`` - The IDE KM request is not successful.<br />``E_RMM_INVAL`` - Arguments are not correct.<br />``E_RMM_UNK`` - Unknown error.<br />``E_RMM_AGAIN`` - IDE-KM request queue is empty. No response available.  |
 | X1    | request_id   | ulong | Passthrough from request SMC |
 | X2    | cookie       | ulong | Passthrough from request SMC |
 
