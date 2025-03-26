@@ -14,7 +14,7 @@ The following diagram shows the overall sequence for setting up IDE Selective st
 
 ## Overall sequence for IDE Key refresh
 
-Once an IDE Stream is setup and running, it would be needed to update the keys used for the IDE Link. The following diagram shows the overall sequence for IDE Key refresh. The below sequence assumes that EL3 implements blocking semantics for the SMC calls. 
+Once an IDE Stream is setup and running, it would be needed to update the keys used for the IDE Connection. The following diagram shows the overall sequence for IDE Key refresh. The below sequence assumes that EL3 implements blocking semantics for the SMC calls. 
 
 ![image](https://github.com/user-attachments/assets/09e183dd-3e6c-4645-a148-8abe6af22d3a)
 
@@ -25,9 +25,9 @@ Once an IDE Stream is setup and running, it would be needed to update the keys u
 The RME System Architecture mandates the requirements for the IDE Key management (IDE-KM) interface hardware.  For the purpose of defining an EL3 ABI for programming this hardware, the following assumptions are made:
 
 1. Several Streams can be setup using a single IDE-KM interface for a Root Port. It is up to EL3 to ensure that suitable exclusives are in place to access this interface from multiple CPUs.
-2. If an IDE-KM interface is busy, then it is not possible to send a request on this interface. And in case the IDE-KM interface implements ACK replies for requests, then it is assumed that another request cannot be sent till an ACK for a previous request has arrived. EL3 will return busy error code ``E_RMM_AGAIN`` in these cases.
-3. A single Stream ID is associated with one physical device. It is up to the caller to ensure that requests to a Stream ID are serialized and follow the proper sequence as mandated by the PCIe specification.
-4. We expect most platforms to implement MMIO based IDE-KM interface. But it is possible for the IDE-KM to be over over a transport that involve request and response messages and this could have some inherent delays involved. This would mean that the EL3 SMC interface may need to support returning early prior to completion back to caller. Hence it is expected that the interface need to support returning early prior to completion back to caller (non-blocking).
+2. A single Stream ID is associated with one physical device. It is up to the caller to ensure that IDE-KM requests to a Stream ID follow the proper sequence as mandated by the PCIe specification.
+3. We expect most platforms to implement MMIO based IDE-KM interface. But it is possible for the IDE-KM interface to be over a transport that involve request and response messages and this could have some inherent delays involved. This would mean that the EL3 SMC interface may need to support returning early prior to completion back to caller. Hence it is expected that the interface need to support returning early prior to completion back to caller (non-blocking).
+4. If an IDE-KM interface is busy, or the IDE-KM transport queue is full, then it is not possible to send a request on this interface. EL3 can return busy error code ``E_RMM_AGAIN`` in these cases and RMM needs to retry and this is expected to be needed only for non-blocking mode.
 
 ## Design
 
@@ -58,10 +58,11 @@ Set the key/IV info for a stream. The key is 256 bits and IV is 96 bits. The cal
 
 **Return values** 
 
-``E_RMM_OK``/ ``E_RMM_FAULT`` -  The key programming is successful or not.  
+``E_RMM_OK`` - The key programming is successful.  
+``E_RMM_FAULT`` -  The key programming is not successful.  
 ``E_RMM_INVAL`` - Arguments are not correct.  
 ``E_RMM_UNK`` - Unknown error 
-``E_RMM_AGAIN`` - Returned only for non-blocking mode. EL3 is busy or the EL3 queue is full. The caller needs to retry again.        
+``E_RMM_AGAIN`` - Returned only for non-blocking mode. IDE-KM interface is busy or the request queue is full. The caller needs to retry again.        
 ``E_RMM_INPROGRESS`` -  Returned only for non-blocking mode. The caller must issue ``RMMD_IDE_KM_PULL_RESPONSE`` SMC to pull the response.
 
 ### 2. RMMD_IDE_KEY_SET_GO()
@@ -79,7 +80,8 @@ Activate the IDE stream once all the keys have been programmed. The caller needs
 
 **Return values**
 
-``E_RMM_OK``/ ``E_RMM_FAULT`` -  The key programming is successful or not.  
+``E_RMM_OK`` - The key set go is successful.  
+``E_RMM_FAULT`` -  The key set go is not successful.    
 ``E_RMM_INVAL`` - Arguments are not correct.  
 ``E_RMM_UNK`` - Unknown error 
 ``E_RMM_AGAIN`` - Returned only for non-blocking mode. EL3 is busy or the EL3 queue is full. The caller needs to retry again.        
@@ -100,7 +102,8 @@ Stop the IDE stream. This SMC is typically only used in tear down of the IDE Str
 
 **Return values**
 
-``E_RMM_OK``/ ``E_RMM_FAULT`` -  The key programming is successful or not.  
+``E_RMM_OK`` - The key set stop is successful.  
+``E_RMM_FAULT`` -  The key set stop is not successful.    
 ``E_RMM_INVAL`` - Arguments are not correct.  
 ``E_RMM_UNK`` - Unknown error 
 ``E_RMM_AGAIN`` - Returned only for non-blocking mode. EL3 is busy or the EL3 queue is full. The caller needs to retry again.        
@@ -126,7 +129,7 @@ For blocking semantics, this SMC always returns ``E_RMM_UNK``.
 
 | Reg | Name | Type | Desc |
 | --- | ---  | ---  | ---  |
-| X0  | result | ulong |  ``E_RMM_OK``/ ``E_RMM_FAULT`` -  The key programming request SMC is successful or not.<br />``E_RMM_INVAL`` - Arguments are not correct.<br />``E_RMM_UNK`` - Unknown error.<br />``E_RMM_AGAIN`` - EL3 queue is empty. No response available.  |
+| X0  | result | ulong |  ``E_RMM_OK`` -  The IDE KM request is successful or not. <br /> ``E_RMM_FAULT`` - The IDE KM request is not successful.<br />``E_RMM_INVAL`` - Arguments are not correct.<br />``E_RMM_UNK`` - Unknown error.<br />``E_RMM_AGAIN`` - EL3 queue is empty. No response available.  |
 | X1    | request_id   | ulong | Passthrough from request SMC |
 | X2    | cookie       | ulong | Passthrough from request SMC |
 
