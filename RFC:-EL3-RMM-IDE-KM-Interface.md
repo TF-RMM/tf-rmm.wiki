@@ -129,7 +129,7 @@ For blocking semantics, this SMC always returns ``E_RMM_UNK``.
 
 | Reg | Name | Type | Desc |
 | --- | ---  | ---  | ---  |
-| X0  | result | ulong |  ``E_RMM_OK`` -  The IDE KM request is successful or not. <br /> ``E_RMM_FAULT`` - The IDE KM request is not successful.<br />``E_RMM_INVAL`` - Arguments are not correct.<br />``E_RMM_UNK`` - Unknown error.<br />``E_RMM_AGAIN`` - IDE-KM request queue is empty. No response available.  |
+| X0  | result | ulong |  ``E_RMM_OK`` -  The IDE KM request is successful. <br /> ``E_RMM_FAULT`` - The IDE KM request is not successful.<br />``E_RMM_INVAL`` - Arguments are not correct.<br />``E_RMM_UNK`` - Unknown error.<br />``E_RMM_AGAIN`` - IDE-KM request queue is empty. No response available.  |
 | X1    | request_id   | ulong | Passthrough from request SMC |
 | X2    | cookie       | ulong | Passthrough from request SMC |
 
