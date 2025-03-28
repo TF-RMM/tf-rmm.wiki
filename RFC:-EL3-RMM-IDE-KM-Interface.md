@@ -1,10 +1,11 @@
 # Introduction
 
+> [!CAUTION]
+> This RFC is still undergoing discussion and may undergo change.
+
 This document captures the requirements and the design of the programming interface exposed by EL3 to program and manage IDE keys at the PCIe Root Port (RP). The [RME System Architecture document](https://developer.arm.com/documentation/den0129/latest/) defines that an RME-DA RP must implement the defined DVSEC registers and exposes an IDE key programming interface for IDE Key Management (IDE_KM). The current proposal is that RMM directly access the DVSEC registers and do any required programming and EL3 provides an SMC interface for IDE_KM operations.
 
-RMM needs to be know the location of DVSEC and IDE Capabilities of the Root port in PCIe ECAM space in a Secure way from EL3. This can be done by passing this info in the Boot Manifest to RMM as part of Root Complex PCIe topology info as described [here](https://git.trustedfirmware.org/plugins/gitiles/TF-A/trusted-firmware-a/+/refs/heads/integration/docs/components/rmm-el3-comms-spec.rst#768).
-
-<add PCIE topology info here>
+RMM needs to be know the location of DVSEC and IDE Capabilities of the Root port in PCIe ECAM space in a Secure way from EL3. This can be done by passing this info in the Boot Manifest to RMM as part of Root Complex PCIe topology info as described [here](https://trustedfirmware-a.readthedocs.io/en/latest/components/rmm-el3-comms-spec.html#root-complex-info-structure).
 
 ## Overall sequence for IDE Stream setup
 
@@ -36,6 +37,9 @@ The EL3 IDE Key mgmt SMCs can blocking (run to completion) or non-blocking (retu
 In the non-blocking mode, EL3 can queue the request SMC and return back to the caller with in-progress error code ``E_RMM_INPROGRESS``. The caller needs to pull the response using ``RMM_IDE_KM_PULL_RESPONSE`` SMC and this response could correspond to the request from current caller or a request from another caller. It is upto the caller to do the necessary to populate the response to the correct request. To facilitate this, callers can make use of 2 arguments {``request_id``, ``cookie``} as part of the request and this will be passed through to the corresponding response when pulled. Note that ``E_RMM_AGAIN`` error can be returned if EL3 finds that the request-response queue is full and needs the caller to retry the request again. The caller can issue ``RMM_IDE_KM_PULL_RESPONSE`` SMC to free up the EL3 queue and it is recommended to pull a response before re-trying the same request again.
 
 ## EL3-RMM IDE KM interface
+
+> [!NOTE]
+> EL3 TF-A patch for the proposed SMC is available [here](https://review.trustedfirmware.org/c/TF-A/trusted-firmware-a/+/36304).
 
 ### 1. RMM_IDE_KEY_PROG()
 
