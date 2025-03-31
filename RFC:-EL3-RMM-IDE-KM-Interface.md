@@ -9,15 +9,15 @@ RMM needs to be know the location of DVSEC and IDE Capabilities of the Root port
 
 ## Overall sequence for IDE Stream setup
 
-The following diagram shows the overall sequence for setting up IDE Selective stream for a PCIe device. The below sequence assumes that EL3 implements blocking semantics for the SMC calls. Also note that every communication by RMM to the Device via SPDM session involves a switch back to NS Host and another invocation of RMI_PDEV_COMMUNICATE() API from Host but, for simplicity, the sequence shows direct message from RMM to Device.
+The following diagram shows the overall sequence for setting up IDE Selective stream for an offchip PCIe device. RCiEP and integrated platform devices are not considered for the sequence as NS Host will not be involved in the communication flow for such devices. The below sequence also assumes that EL3 implements blocking semantics for the SMC calls. Note that every communication by RMM to the Device via SPDM session involves a switch back to NS Host and another invocation of RMI_PDEV_COMMUNICATE() API from Host but, for simplicity, the sequence shows direct message from RMM to Device.
 
-![image](https://github.com/user-attachments/assets/7352b50a-506e-4126-91d6-d0437c61dbc5)
+![image](https://github.com/user-attachments/assets/4eb68211-3b8e-4182-b245-eed4e64bb065)
 
 ## Overall sequence for IDE Key refresh
 
 Once an IDE Stream is setup and running, it would be needed to update the keys used for the IDE Connection. The following diagram shows the overall sequence for IDE Key refresh. The below sequence assumes that EL3 implements blocking semantics for the SMC calls. 
 
-![image](https://github.com/user-attachments/assets/09e183dd-3e6c-4645-a148-8abe6af22d3a)
+![image](https://github.com/user-attachments/assets/314a0429-d202-4690-93a6-c8f09cc354a0)
 
 # EL3 - RMM SMC interface for Root Port Key management
 
