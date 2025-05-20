@@ -23,9 +23,11 @@ For more details , refer these specifications and flows :
 RMM v1.0 without FEAT_MEC support, does a memset(0) of a granule when it transitions to DELEGATED state.
 The memset(0) operation on a granule combines two distinct requirements:
 
-(a) **Sanitization** – This process prepares the granule for use in a new Memory Encryption context, which may involve clearing any residual sensitive data of previous user from memory. Once completed, the granule can be safely used in the new context, ensuring the architectural guarantees of confidentiality for the new user. 
+(a) **Sanitization** – This process prepares the granule for use in a new Memory Encryption context, which may involve clearing any residual sensitive data of previous user from memory and Cache flush to Point of Encryption.  Once completed, the granule can be safely used in the new context, ensuring the architectural guarantees of confidentiality for the new user.
 
 (b) **Initialization** – This sets up the memory for use either in a new Realm or internally within the RMM. This is typically done by zeroing the contents of the memory.
+
+The RMM must ensure that memory accesses using mismatched MECIDs do not occur, as they can corrupt memory within the Realm PA space. Once the `sanitization` is completed, then the granule can be associated with a new MECID.
 
 When FEAT_MEC is present, these 2 requirements need to be handled distinctly. As per the [MEC example flow diagram](#Reference), the operation needed for `sanitize` has these cases:
 
@@ -55,9 +57,9 @@ Although not required by the [MEC example flow diagram](#Reference), there is a 
 | Step | Transition                             | RMM Action                                       | Comments                               |
 |------|----------------------------------------|--------------------------------------------------|----------------------------------------|
 | 1    | NS PAS → Delegated                     | No action needed                                 | DCCI PoPA will take care of cache      |
-| 2 a  | Realm state (eg: DATA) → Delegated     | Perform DCZVA + DCCI PoE using Realm MECID       |                                        |
-| 2 b  | RMM state (eg: RD, REC) → Delegated    | Perform DCZVA + DCCI PoE using RMM MECID         |                                        |
-| 3    | Delegated → Assign to another Realm | No action needed                                    |                                        |
+| 2 a  | Realm data (eg: DATA) and Realm RTTs → Delegated | Perform DCZVA + DCCI PoE using Realm MECID      |                               |
+| 2 b  | Realm granule managed by RMM (eg: RD, REC)  → Delegated | Perform DCZVA + DCCI PoE using RMM MECID |                               |
+| 3    | Delegated → Assign to another Realm |  No action needed                                    |                                        |
 | 4    | Delegated → NS PAS                  | No action needed                                    | DCCI PoPA will take care of cache      |
 
 ### `Initialize` when FEAT_MEC is Present
@@ -79,7 +81,7 @@ Although not required by the [MEC example flow diagram](#Reference), there is a 
 | Step | Transition                            | RMM Action | Comments         |
 |------|----------------------------------------|------------|------------------|
 | 1    | NS PAS → Delegated                     | DCZVA    |                  |
-| 2    | Realm/RMM state → Delegated            | DCZVA    |                  |
+| 2    | Realm granule → Delegated            | DCZVA    |                  |
 | 3    | Delegated → Assigned to another Realm | No action needed |           |
 | 4    | Delegated → NS PAS                    | No action needed |           |
 
