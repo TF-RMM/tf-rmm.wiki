@@ -12,15 +12,18 @@ Other Granules owned by the Realm, such as REC and RD, are protected with the RM
 For more details , refer these specifications and flows :
 
  [Realm Management Monitor specification](https://developer.arm.com/documentation/den0137/latest/)
+
  [Arm Architecture Reference Manual for A-profile architecture](https://developer.arm.com/documentation/ddi0487/latest/)
+
  [Memory Encryption Contexts (MEC) example software flows](https://developer.arm.com/documentation/109839/0101/MEC-examples?lang=en)
+
 
 # Design
 
 RMM v1.0 without FEAT_MEC support, does a memset(0) of a granule when it transitions to DELEGATED state.
 The memset(0) operation on a granule combines two distinct requirements:
 
-(a) **Sanitization** – This involves clearing any sensitive residual data from memory to ensure confidentiality and to prepare the granule for use in a new Memory Encryption context.
+(a) **Sanitization** – This process prepares the granule for use in a new Memory Encryption context, which may involve clearing any residual sensitive data of previous user from memory. Once completed, the granule can be safely used in the new context, ensuring the architectural guarantees of confidentiality for the new user. 
 
 (b) **Initialization** – This sets up the memory for use either in a new Realm or internally within the RMM. This is typically done by zeroing the contents of the memory.
 
