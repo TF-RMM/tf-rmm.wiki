@@ -52,25 +52,23 @@ Although not required by the [MEC example flow diagram](#Reference), there is a 
 
 ### Transition Steps
 
-| Step | Transition                            | RMM Action                                       | Comments                               |
+| Step | Transition                             | RMM Action                                       | Comments                               |
 |------|----------------------------------------|--------------------------------------------------|----------------------------------------|
 | 1    | NS PAS → Delegated                     | No action needed                                 | DCCI PoPA will take care of cache      |
-| 2    | Realm/RMM state → Delegated            | Perform DCZVA + DCCI PoE using Realm/RMM MECID |                                        |
-| 3    | Delegated → Assign to another Realm | No action needed                                 |                                        |
-| 4    | Delegated → NS PAS                  | No action needed                                 | DCCI PoPA will take care of cache      |
+| 2 a  | Realm state (eg: DATA) → Delegated     | Perform DCZVA + DCCI PoE using Realm MECID       |                                        |
+| 2 b  | RMM state (eg: RD, REC) → Delegated    | Perform DCZVA + DCCI PoE using RMM MECID         |                                        |
+| 3    | Delegated → Assign to another Realm | No action needed                                    |                                        |
+| 4    | Delegated → NS PAS                  | No action needed                                    | DCCI PoPA will take care of cache      |
 
-### RMM Internal Granule Usage
+### `Initialize` when FEAT_MEC is Present
 
-- *For internal use (e.g., RD, REC):*  
-  `Initialize` using the *RMM MECID*
+- *For RMM internal use (e.g., RD, REC):*  Perform DCZVA using the *RMM MECID*
 
-- *For S2 tables:*  
-  `Initialize` using the *Realm MECID*
+- *For Realm RTT tables:* DCZVA using the *Realm MECID*
 
-### Additional hardening for Realm memory
+- *For Realm memory mapped via RMI_DATA_CREATE_UNKNOWN:* DCZVA using the *Realm MECID*
 
-- *For Realm memory assigned via RMI_DATA_CREATE_UNKNOWN:*
-  `Initialize` using the *Realm MECID*
+- No action needed for initialize for other granule types.
 
 ---
 
@@ -85,11 +83,7 @@ Although not required by the [MEC example flow diagram](#Reference), there is a 
 | 3    | Delegated → Assigned to another Realm | No action needed |           |
 | 4    | Delegated → NS PAS                    | No action needed |           |
 
-### RMM Internal Granule Usage
+### `Initialize` when FEAT_MEC is Absent
 
-- *For internal use (e.g., RD, REC):*  
-  No action needed
-
-- *For S2 tables:*  
-  No action needed
+- No action needed for initialize for any granule.
 
