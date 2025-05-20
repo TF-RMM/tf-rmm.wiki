@@ -27,7 +27,7 @@ The memset(0) operation on a granule combines two distinct requirements:
 
 (b) **Initialization** – This sets up the memory for use either in a new Realm or internally within the RMM. This is typically done by zeroing the contents of the memory.
 
-The RMM must ensure that memory accesses using mismatched MECIDs do not occur, as they can corrupt memory within the Realm PA space. Once the `sanitization` is completed, then the granule can be associated with a new MECID.
+The RMM must ensure that memory accesses using mismatched MECIDs do not occur, as they can corrupt memory within the Realm PA space. Once the `sanitization` is completed, then the granule can be associated with a new MECID. MMU descriptor changes and MECID register programming must follow the guidelines mentioned in [MEC example flow diagram](#Reference).
 
 When FEAT_MEC is present, these 2 requirements need to be handled distinctly. As per the [MEC example flow diagram](#Reference), the operation needed for `sanitize` has these cases:
 
