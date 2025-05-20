@@ -1,4 +1,51 @@
-## Scrub When FEAT_MEC is Present
+# Introduction
+
+Memory Encryption Contexts (MEC) is an extension to the RME. FEAT_MEC introduces multiple memory encryption contexts are provided to the Realm physical address space for assignment to Realm virtual machines, controlled by Realm EL2. This feature allows the association of specific encryption contexts to a Realm, facilitating secure isolation between Realm Virtual Machines.
+
+The memory protected by a Realm’s MEC includes all memory which can be accessed by the Realm, and the RTTs which are owned by the Realm. 
+Other Granules owned by the Realm, such as REC and RD, are protected with the RMM’s MEC.
+
+![Slide1](https://github.com/user-attachments/assets/70df785d-52c2-4a90-9f45-a1110e178802)
+
+# Reference
+
+For more details , refer these specifications and flows :
+
+ [Realm Management Monitor specification](https://developer.arm.com/documentation/den0137/latest/)
+ [Arm Architecture Reference Manual for A-profile architecture](https://developer.arm.com/documentation/ddi0487/latest/)
+ [Memory Encryption Contexts (MEC) example software flows](https://developer.arm.com/documentation/109839/0101/MEC-examples?lang=en)
+
+# Design
+
+RMM v1.0 without FEAT_MEC support, does a memset(0) of a granule when it transitions to DELEGATED state.
+The memset(0) operation on a granule combines two distinct requirements:
+
+(a) **Sanitization** – This involves clearing any sensitive residual data from memory to ensure confidentiality and to prepare the granule for use in a new Memory Encryption context.
+
+(b) **Initialization** – This sets up the memory for use either in a new Realm or internally within the RMM. This is typically done by zeroing the contents of the memory.
+
+When FEAT_MEC is present, these 2 requirements need to be handled distinctly. As per the [MEC example flow diagram](#Reference), the operation needed for `sanitize` has these cases:
+
+1. Initial Use by Realm:
+If a Non-Secure (NS) granule is delegated to Realm PAS and used for a Realm for the first time, a DCCI PoPA as part of delegation is sufficient for `sanitize`.
+
+2. Reassignment Between Realms:
+If a granule has already been used by Realm x and is then reassigned to Realm y (via the delegate state), the RMM must perform both DC ZVA and DCCI PoE for `sanitize`.
+
+3. Returning granule to NS PAS while Realm is live
+If a granule used by Realm x is returned to NS PAS while Realm x still exists, then DC ZVA alone is sufficient for `sanitize`. DCCI PoPA as part of undelegate will take of cache flush.
+
+4. Reassignment to new Realm, after previous Realm is Dead/destroyed:
+If the granule is reassigned to Realm y after Realm x is dead (ie. Realm x has issued a FIRME_MEC_REFRESH SMC call), then DCCI PoE is sufficient for `sanitize`.
+
+5. Return to NS PAS After Realm is Dead/destroyed:
+If the granule is returned to NS PAS after the Realm is dead, the DCCI PoPA is sufficient for `sanitize`.
+
+4 and 5 are optimizations of 2 and 3 respectively. The current RMM ABI does not allow easy implementation of these optimizations as RMI_REALM_DESTROY is the final call in the sequence for a Realm teardown and hence when a granule is returned to DELEGATE, the Realm is still not destroyed.
+
+Although not required by the [MEC example flow diagram](#Reference), there is a concern that if a granule transitions from NS PAS → DELEGATED → DATA_UNKNOWN, the memory contents—while garbled—could still be visible to the realm, potentially leaking information about the NS PAS encryption key’s semantics. So, it is recommended to `Initialize` this memory when assigned to a Realm. This issue does not arise for granules assigned to a Realm via the RMI_DATA_CREATE() ABI, as their contents are overwritten with data supplied by the NS Host.
+
+## `Sanitize` when FEAT_MEC is Present
 
 ### Transition Steps
 
@@ -6,20 +53,25 @@
 |------|----------------------------------------|--------------------------------------------------|----------------------------------------|
 | 1    | NS PAS → Delegated                     | No action needed                                 | DCCI PoPA will take care of cache      |
 | 2    | Realm/RMM state → Delegated            | Perform DCZVA + DCCI PoE using Realm/RMM MECID |                                        |
-| 3    | Delegated → Assigned to another Realm | No action needed                                 |                                        |
-| 4    | Delegated → Undelegated               | No action needed                                 | DCCI PoPA will take care of cache      |
+| 3    | Delegated → Assign to another Realm | No action needed                                 |                                        |
+| 4    | Delegated → NS PAS                  | No action needed                                 | DCCI PoPA will take care of cache      |
 
 ### RMM Internal Granule Usage
 
 - *For internal use (e.g., RD, REC):*  
-  Zero it using the *RMM MECID*
+  `Initialize` using the *RMM MECID*
 
 - *For S2 tables:*  
-  Zero/init using the *Realm MECID*
+  `Initialize` using the *Realm MECID*
+
+### Additional hardening for Realm memory
+
+- *For Realm memory assigned via RMI_DATA_CREATE_UNKNOWN:*
+  `Initialize` using the *Realm MECID*
 
 ---
 
-## Scrub When FEAT_MEC is Absent
+## `Sanitize` When FEAT_MEC is Absent
 
 ### Transition Steps
 
@@ -28,7 +80,7 @@
 | 1    | NS PAS → Delegated                     | DCZVA    |                  |
 | 2    | Realm/RMM state → Delegated            | DCZVA    |                  |
 | 3    | Delegated → Assigned to another Realm | No action needed |           |
-| 4    | Delegated → Undelegated               | No action needed |           |
+| 4    | Delegated → NS PAS                    | No action needed |           |
 
 ### RMM Internal Granule Usage
 
@@ -37,3 +89,4 @@
 
 - *For S2 tables:*  
   No action needed
+
