@@ -17,9 +17,9 @@ This page list talks related to RMM and Arm CCA on RME.
 | 11.| Confidential Computing panel (Linaro Connect '23) | https://resources.linaro.org/en/resource/gaSCAnMuwdCoEqeC7YNmz9 |  |
 | 12.| Arm CCA open-source enablement update (Linaro Connect '24) | https://resources.linaro.org/en/resource/rEjhEezEvnNMC3LALzUTrr |  |
 | 13.| Deploying and managing Confidential VMs on Arm platforms (Linaro Connect '24) | https://resources.linaro.org/en/resource/6Au4ZeYm4GWknS18X7kcuq | |
-| 14.| RMM EL0 app framework - Deprivileging using VHE (Linaro Connect `25) | https://resources.linaro.org/en/resource/fWAZLy1We9EgCVwYxArVtK | |
-| 15.| Arm CCA open-source enablement update (Linaro Connect `25) | https://resources.linaro.org/en/resource/v3kauKjNJy7Mp4p6hvpB7U | |
-| 16.| Arm CCA - Device Assignment implementation in RMM (Linaro Connect `25) | https://resources.linaro.org/en/resource/9WrQe75cvyao4tQLYBucoV | |
+| 14.| RMM EL0 app framework - Deprivileging using VHE (Linaro Connect '25) | https://resources.linaro.org/en/resource/fWAZLy1We9EgCVwYxArVtK | |
+| 15.| Arm CCA open-source enablement update (Linaro Connect '25) | https://resources.linaro.org/en/resource/v3kauKjNJy7Mp4p6hvpB7U | |
+| 16.| Arm CCA - Device Assignment implementation in RMM (Linaro Connect '25) | https://resources.linaro.org/en/resource/9WrQe75cvyao4tQLYBucoV | |
 
 
 
