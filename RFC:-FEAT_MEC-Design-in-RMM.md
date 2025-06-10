@@ -114,7 +114,7 @@ A reserved MECID (Memory Encryption Context ID) that is used only for sanitizati
 Sanitization Sequence:
 
 1. Perform a DCCI PoE (Data Cache Clean & Invalidate to Point of Exit) with the current MECID to flush dirty data.
-2. Switch to the scrub-only MECID.
+2. Switch to the reserved MECID.
 3. Overwrite the memory with random data.
 4. Perform another DCCI PoE to ensure the sanitized data is flushed with the new MECID.
 
