@@ -91,7 +91,7 @@ Although not required by the [MEC example flow diagram](#Reference), there is a 
 
 # Further hardening of MEC
 
-Threat model: We are defending against an attacker who can observe ciphertext of pages after sanitization and wants to infer future encryption keys or plaintext.
+Threat model: We are defending against an attacker who can observe ciphertext of pages after sanitization and wants to infer encryption keys.
 
 ### Suggestion 1: Use random data instead of zeroes to sanitize a granule.
 
