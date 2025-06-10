@@ -138,7 +138,7 @@ DC ZVA             ; zero the page
 DCCI PoE           ; flush with scrub key
 ```
 
-This gives almost the same protection as Suggestion 1 (attacker cannot know which “real” key will be used later) without the entropy delays or the slow software memset().
+This gives almost the same protection as Suggestion 1 (attacker cannot know which “real” key was used prior) without the entropy delays or the slow software memset().
 
 ### Recommendation:
 
