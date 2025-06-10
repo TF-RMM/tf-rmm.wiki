@@ -89,3 +89,57 @@ Although not required by the [MEC example flow diagram](#Reference), there is a 
 
 - No action needed for initialize for any granule.
 
+# Further hardening of MEC
+
+Threat model: We are defending against an attacker who can observe ciphertext of pages after sanitization and wants to infer future encryption keys or plaintext.  The goal is to prevent such an attacker from inferring the original plaintext or gaining insight into future encryption keys by exploiting predictable data patterns like zeroes.
+
+### Suggestion 1: Use random data instead of zeroes to sanitize a granule.
+
+Zeros are predictable, so an attacker who sees the ciphertext can infer that the plaintext was all 0s. Overwriting with unpredictable bytes (drawn from RDNR or another entropy source) hides that pattern and protects RMM/Realm keys derived from the data. 
+
+#### Challenges with this approach:
+
+**Performance Overhead**: The RDNR instruction, used to generate random numbers, can introduce unpredictable latency since it depends on the availability of entropy. Some platforms may trap RDNR to a higher exception level (EL3), making it unsuitable for RMM.
+
+**Alternative**: RMM could instead use a pseudorandom number generator (PRNG) to avoid the variability of RDNR.
+
+**Granularity Trade-off**: Decisions need to be made about how much random data to generate and how frequently (e.g., per cache line or per page). There is a trade-off between the degree of randomness and the performance cost.
+
+**Lower performance** : There is no instruction equivalent to DC ZVA (which efficiently zeroes a cache line) for writing random data. As a result, RMM would need to perform a software-based memset(random), which is slower.
+
+### Suggestion 2: Use a Dedicated MECID Exclusively for Sanitization
+
+A reserved MECID (Memory Encryption Context ID) that is used only for sanitization operations adds further isolation. This MECID is never used by any Realm or by the RMM itself, reducing the risk that key reuse could aid an attacker.
+
+Sanitization Sequence:
+
+1. Perform a DCCI PoE (Data Cache Clean & Invalidate to Point of Exit) with the current MECID to flush dirty data.
+2. Switch to the scrub-only MECID.
+3. Overwrite the memory with random data.
+4. Perform another DCCI PoE to ensure the sanitized data is flushed with the new MECID.
+
+#### Challenges with this approach:
+
+* Dedicating a MECID might not be feasible on all platforms.
+* Because the MECID is changed mid-operation, two PoE passes are required, adding potential performance cost.
+
+### Suggestion 3: Combine the Benefits of the Above Approaches with Low Overhead
+
+This suggestion offers a compromise that maintains strong security without significant performance impact.
+
+Reserve one MECID exclusively for sanitization. Still write zeros, not random bytes, using DC ZVA. The scrub key is not sensitive—leaking its pattern is harmless because it is never used for real data. That lets us keep the single-instruction speed advantage (DC ZVA) while avoiding semantic-attack worries.
+
+Required steps when returning a granule to the DELEGATED state:
+
+```
+DCCI PoE           ; flush with original key
+switch MECID       ; set scrub key
+DC ZVA             ; zero the page
+DCCI PoE           ; flush with scrub key
+```
+
+This gives almost the same protection as Suggestion 1 (attacker cannot know which “real” key will be used later) without the entropy delays or the slow software memset().
+
+### Recommendation:
+
+Suggestion 3 is the preferred option and should be implemented as a configurable feature within RMM. It provides a good balance between performance and security. Even if the contents being written (zeros) are predictable, using a dedicated MECID ensures that no sensitive keys are exposed or reused, mitigating the threat of semantic attacks. Keeping this as a configurable option allows platforms to evaluate performance cost and make a decision regarding this option.
