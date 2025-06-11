@@ -113,7 +113,7 @@ A reserved MECID (Memory Encryption Context ID) that is used only for sanitizati
 
 Sanitization Sequence:
 
-1. Perform a DCCI PoE (Data Cache Clean & Invalidate to Point of Exit) with the current MECID to flush dirty data.
+1. Perform a DCCI PoE (Data Cache Clean & Invalidate to Point of Encryption) with the current MECID to flush dirty data.
 2. Switch to the reserved MECID.
 3. Overwrite the memory with random data.
 4. Perform another DCCI PoE to ensure the sanitized data is flushed with the new MECID.
@@ -142,4 +142,4 @@ This gives almost the same protection as Suggestion 1 (attacker cannot know whic
 
 ### Recommendation:
 
-Suggestion 3 is the preferred option and should be implemented as a configurable feature within RMM. It provides a good balance between performance and security. Even if the contents being written (zeros) are predictable, using a dedicated MECID ensures that no sensitive keys are exposed or reused, mitigating the threat of semantic attacks. Keeping this as a configurable option allows platforms to evaluate performance cost and make a decision regarding this option.
+Suggestion 3 is the preferred option and should be implemented as a configurable feature within RMM. It provides a good balance between performance and security. Even if the contents being written (zeros) are predictable, using a dedicated MECID ensures that no sensitive keys are exposed or reused, mitigating the threat of semantic attacks. Keeping this as a configurable option allows platforms to evaluate performance cost and make a decision regarding this.
