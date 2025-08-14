@@ -1,6 +1,6 @@
 # Introduction
 
-Memory Encryption Contexts (MEC) is an extension to the RME. FEAT_MEC introduces multiple memory encryption contexts are provided to the Realm physical address space for assignment to Realm virtual machines, controlled by Realm EL2. This feature allows the association of specific encryption contexts to a Realm, facilitating secure isolation between Realm Virtual Machines.
+Memory Encryption Contexts (MEC) is an extension to the RME. FEAT_MEC introduces multiple memory encryption contexts to the Realm physical address space for assignment to Realm virtual machines, controlled by Realm EL2. This feature allows the association of specific encryption contexts to a Realm, facilitating secure isolation between Realm Virtual Machines.
 
 The memory protected by a Realm’s MEC includes all memory which can be accessed by the Realm, and the RTTs which are owned by the Realm. 
 Other Granules owned by the Realm, such as REC and RD, are protected with the RMM’s MEC.
@@ -20,8 +20,8 @@ For more details , refer these specifications and flows :
 
 # Design
 
-RMM v1.0 without FEAT_MEC support, does a memset(0) of a granule when it transitions to DELEGATED state.
-The memset(0) operation on a granule combines two distinct requirements:
+RMM v1.0 without FEAT_MEC support, zeroes a granule when it transitions to DELEGATED state.
+The zeroing operation on a granule combines two distinct requirements:
 
 (a) **Sanitization** – This process prepares the granule for use in a new Memory Encryption context, which may involve clearing any residual sensitive data of previous user from memory and Cache flush to Point of Encryption.  Once completed, the granule can be safely used in the new context, ensuring the architectural guarantees of confidentiality for the new user.
 
@@ -38,7 +38,7 @@ If a Non-Secure (NS) granule is delegated to Realm PAS and used for a Realm for 
 If a granule has already been used by Realm x and is then reassigned to Realm y (via the delegate state), the RMM must perform both DC ZVA and DCCI PoE for `sanitize`.
 
 3. Returning granule to NS PAS while Realm is live
-If a granule used by Realm x is returned to NS PAS while Realm x still exists, then DC ZVA alone is sufficient for `sanitize`. DCCI PoPA as part of undelegate will take of cache flush.
+If a granule used by Realm x is returned to NS PAS while Realm x still exists, then DC ZVA alone is sufficient for `sanitize`. DCCI PoPA as part of undelegate will take care of cache flush.
 
 4. Reassignment to new Realm, after previous Realm is Dead/destroyed:
 If the granule is reassigned to Realm y after Realm x is dead (ie. Realm x has issued a FIRME_MEC_REFRESH SMC call), then DCCI PoE is sufficient for `sanitize`.
@@ -72,7 +72,7 @@ Because sanitization now occurs only when a granule leaves the DELEGATED state, 
 | 3    | RMM internal (eg: RD, REC)  → Delegated | No Action / DCCI PoE                            |                                        |
 | 4    | Delegated → Realm data (eg: DATA)/RTT  | DC ZVA / DC ZVA (Realm MECID)                    | Initialize granule before use. There is an optimization that RTT create do not rely on the granule being zero. The RTT can be directly created.|
 | 5    | Delegated → RMM internal (eg: RD, REC)| DC ZVA / DC ZVA (RMM MECID)                      | Initialize granule before use.          |
-| 4    | Delegated → NS PAS                     | DC ZVA / DC ZVA (RMM MECID)                     | Sanitize granule. DCCI PoPA in EL3 will take care of cache.|
+| 6    | Delegated → NS PAS                     | DC ZVA / DC ZVA (RMM MECID)                     | Sanitize granule. DCCI PoPA in EL3 will take care of cache.|
 
 ### `Initialize` of a granule
 
@@ -126,12 +126,11 @@ switch MECID       ; set scrub key
 DC ZVA             ; zero the page
 ```
 
-This gives almost the same protection as Suggestion 1 without the entropy delays and has the benefit of being able to use DCZVA
-instruction.
+This gives almost the same protection as Suggestion 1 without the entropy delays and has the benefit of being able to use DCZVA instruction.
 
 ### Recommendation:
 
-Suggestion 3 is the preferred option and should be implemented as a configurable feature within RMM. Even if the contents being written (zeros) are predictable, using a dedicated MECID ensures that no sensitive keys are exposed or reused, mitigating the threat of semantic attacks. Keeping this as a configurable option allows platforms to evaluate performance cost and make a decision regarding this.
+Suggestion 3 is the preferred option and should be implemented as a configurable feature within RMM. Even if the contents being written (zeros) are predictable, using a dedicated scrub MECID ensures that no sensitive keys are exposed or reused, mitigating the threat of semantic attacks. Keeping this as a configurable option allows platforms to evaluate performance cost and make a decision regarding this.
 
 ## Archived Historical flows (pre Aug '25)
 
