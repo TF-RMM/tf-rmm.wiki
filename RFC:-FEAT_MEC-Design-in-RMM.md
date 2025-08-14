@@ -46,7 +46,7 @@ If the granule is reassigned to Realm y after Realm x is dead (ie. Realm x has i
 5. Return to NS PAS After Realm is Dead/destroyed:
 If the granule is returned to NS PAS after the Realm is dead, the DCCI PoPA is sufficient for `sanitize`.
 
-4 and 5 are optimizations of 2 and 3 respectively. The current RMM ABI does not allow easy implementation of these optimizations as RMI_REALM_DESTROY is the final call in the sequence for a Realm teardown and hence when a granule is returned to DELEGATE, the Realm is still not destroyed. And hence the design does not cater for this optimization.
+4 and 5 are optimizations of 2 and 3 respectively. The current RMM ABI does not allow easy implementation of these optimizations as RMI_REALM_DESTROY is the final call in the sequence for a Realm teardown and hence when a granule is returned to DELEGATE, the Realm is still not destroyed. And at the point where Realm is returned in NS PAS or re-assigned to a new Realm, RMM does not have the information to associate a granule to the previous Realm. And hence the design does not cater for this optimization.
 
 Although not required by the [MEC example flow diagram](#Reference), there is a concern that if a granule transitions from NS PAS → DELEGATED → DATA_UNKNOWN, the memory contents—while garbled—could still be visible to the realm, potentially leaking information about the NS PAS encryption key’s semantics. So, it is recommended to `Initialize` this memory when assigned to a Realm. This issue does not arise for granules assigned to a Realm via the RMI_DATA_CREATE() ABI, as their contents are overwritten with data supplied by the NS Host.
 
@@ -58,7 +58,7 @@ This change:
 
 * Preserves the original security guarantee: Realm data is not visible to the non‑secure host (NS Host) and to any other Realm
 * Eliminates the duplication of maintaining separate code paths for systems with and without FEAT_MEC
-* Eliminates redundant sanitization and initialization in several code paths. When FEAT_MEC is disabled, the extra zero‑ing previously performed by RMI_RTT_CREATE and RMI_DATA_CREATE has been removed. When FEAT_MEC is enabled, the change also removes duplicate sanitization in all RMI_*_CREATE APIs, because each granule is now initialized later in its lifecycle.
+* Eliminates redundant sanitization and initialization in several code paths. When FEAT_MEC is disabled, the extra zero‑ing previously performed for granules initialized by RMI_RTT_CREATE and RMI_DATA_CREATE have been removed. When FEAT_MEC is enabled, the change also removes duplicate sanitization of granules initialized by all RMI_*_CREATE APIs.
 * Facilitates easier implementation of additional hardening (described later in this document) before returning a granule to NS Host, because hardening sanitization now occurs during the DELEGATE → UNDELEGATE transition. This allows the Realm MECID to be changed safely, unlike the previous model where sanitization happened while other granules could still be mapped and using the existing Realm MECID.
 
 Because sanitization now occurs only when a granule leaves the DELEGATED state, RMM must explicitly initialize the granule (e.g., with DC ZVA) before its first use. This obligation already existed implicitly for FEAT_MEC, since earlier sanitization could have been performed with either the RMM MECID or the Realm MECID, leaving the granule’s zeroed state uncertain.
@@ -70,9 +70,9 @@ Because sanitization now occurs only when a granule leaves the DELEGATED state, 
 | 1    | NS PAS → Delegated                     | No action / No Action                            | DCCI PoPA in EL3 will take care of cache|
 | 2    | Realm data (eg: DATA) and Realm RTTs → Delegated | No Action / DCCI PoE                   |                                        |
 | 3    | RMM internal (eg: RD, REC)  → Delegated | No Action / DCCI PoE                            |                                        |
-| 4    | Delegated → Realm data (eg: DATA)/RTT  | DA ZVA / DC ZVA (Realm MECID)                    | Initialize granule before use. There is an optimization that RTT create do not rely on the granule being zero. The RTT can be directly created.|
-| 5    | Delegated → RMM internal (eg: RD, REC)| DA ZVA / DC ZVA (RMM MECID)                      | Initialize granule before use.          |
-| 4    | Delegated → NS PAS                     | DA ZVA / DC ZVA (RMM MECID)                     | Sanitize granule. DCCI PoPA in EL3 will take care of cache.|
+| 4    | Delegated → Realm data (eg: DATA)/RTT  | DC ZVA / DC ZVA (Realm MECID)                    | Initialize granule before use. There is an optimization that RTT create do not rely on the granule being zero. The RTT can be directly created.|
+| 5    | Delegated → RMM internal (eg: RD, REC)| DC ZVA / DC ZVA (RMM MECID)                      | Initialize granule before use.          |
+| 4    | Delegated → NS PAS                     | DC ZVA / DC ZVA (RMM MECID)                     | Sanitize granule. DCCI PoPA in EL3 will take care of cache.|
 
 ### `Initialize` of a granule
 
@@ -83,7 +83,7 @@ After sanitization, every first use must call initialize().
 
 # Further hardening of MEC
 
-Threat model: We are defending against an attacker who can observe ciphertext of pages after sanitization and wants to infer encryption keys.
+Threat model: We are defending against an attacker who can observe ciphertext of pages after sanitization and wants to infer data values.
 
 ### Suggestion 1: Use random data instead of zeroes to sanitize a granule.
 
@@ -105,41 +105,70 @@ A reserved MECID (Memory Encryption Context ID) that is used only for sanitizati
 
 Sanitization Sequence:
 
-1. Perform a DCCI PoE (Data Cache Clean & Invalidate to Point of Encryption) with the current MECID to flush dirty data.
-2. Switch to the reserved MECID.
-3. Overwrite the memory with random data.
-4. Perform another DCCI PoE to ensure the sanitized data is flushed with the new MECID.
+1. Switch to the reserved MECID.
+2. Overwrite the memory with random data.
 
 #### Challenges with this approach:
 
 * Dedicating a MECID might not be feasible on all platforms.
-* Because the MECID is changed mid-operation, two PoE passes are required, adding potential performance cost.
+* The challenges for previous approach also apply here.
 
-### Suggestion 3: Combine the Benefits of the Above Approaches with Low Overhead
+### Suggestion 3: Avoid the challenge of getting a random number
 
 This suggestion offers a compromise that maintains strong security without significant performance impact.
 
 Reserve one MECID exclusively for sanitization. Still write zeros, not random bytes, using DC ZVA. The scrub key is not sensitive—leaking its pattern is harmless because it is never used for real data. That lets us keep the single-instruction speed advantage (DC ZVA) while avoiding semantic-attack worries.
 
-Required steps when returning a granule to the DELEGATED state:
+Required steps when returning a granule to NS Host from the DELEGATED state:
 
 ```
-DCCI PoE           ; flush with original key
 switch MECID       ; set scrub key
 DC ZVA             ; zero the page
-DCCI PoE           ; flush with scrub key
 ```
 
-This gives almost the same protection as Suggestion 1 (attacker cannot know which “real” key was used prior) without the entropy delays or the slow software memset().
+This gives almost the same protection as Suggestion 1 without the entropy delays and has the benefit of being able to use DCZVA
+instruction.
 
 ### Recommendation:
 
-Suggestion 3 is the preferred option and should be implemented as a configurable feature within RMM. It provides a good balance between performance and security. Even if the contents being written (zeros) are predictable, using a dedicated MECID ensures that no sensitive keys are exposed or reused, mitigating the threat of semantic attacks. Keeping this as a configurable option allows platforms to evaluate performance cost and make a decision regarding this.
-
+Suggestion 3 is the preferred option and should be implemented as a configurable feature within RMM. Even if the contents being written (zeros) are predictable, using a dedicated MECID ensures that no sensitive keys are exposed or reused, mitigating the threat of semantic attacks. Keeping this as a configurable option allows platforms to evaluate performance cost and make a decision regarding this.
 
 ## Archived Historical flows (pre Aug '25)
 
--TODO
+These were the original flows prior to the **Unified Sanitization Model** design change.
+
+**`Sanitize` when FEAT_MEC is Present**
+
+| Step | Transition                             | RMM Action                                       | Comments                               |
+|------|----------------------------------------|--------------------------------------------------|----------------------------------------|
+| 1    | NS PAS → Delegated                     | No action needed                                 | DCCI PoPA will take care of cache      |
+| 2 a  | Realm data (eg: DATA) and Realm RTTs → Delegated | Perform DCZVA + DCCI PoE using Realm MECID      |                               |
+| 2 b  | Realm granule managed by RMM (eg: RD, REC)  → Delegated | Perform DCZVA + DCCI PoE using RMM MECID |                               |
+| 3    | Delegated → Assign to another Realm |  No action needed                                    |                                        |
+| 4    | Delegated → NS PAS                  | No action needed                                    | DCCI PoPA will take care of cache      |
+
+**`Initialize` when FEAT_MEC is Present**
+
+- *For RMM internal use (e.g., RD, REC):*  Perform DCZVA using the *RMM MECID*
+
+- *For Realm RTT tables:* DCZVA using the *Realm MECID*
+
+- *For Realm memory mapped via RMI_DATA_CREATE_UNKNOWN:* DCZVA using the *Realm MECID*
+
+- No action needed for initialize for other granule types.
+
+**`Sanitize` When FEAT_MEC is Absent**
+
+| Step | Transition                            | RMM Action | Comments         |
+|------|----------------------------------------|------------|------------------|
+| 1    | NS PAS → Delegated                     | DCZVA    |                  |
+| 2    | Realm granule → Delegated            | DCZVA    |                  |
+| 3    | Delegated → Assigned to another Realm | No action needed |           |
+| 4    | Delegated → NS PAS                    | No action needed |           |
+
+**`Initialize` when FEAT_MEC is Absent**
+
+- No action needed for initialize for any granule.
 
 
 
