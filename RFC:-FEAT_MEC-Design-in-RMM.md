@@ -25,7 +25,7 @@ The zeroing operation on a granule combines two distinct requirements:
 
 (a) **Sanitization** – This process prepares the granule for use in a new Memory Encryption context, which may involve clearing any residual sensitive data of previous user from memory and Cache flush to Point of Encryption.  Once completed, the granule can be safely used in the new context, ensuring the architectural guarantees of confidentiality for the new user and also for the previous user.
 
-(b) **Initialization** – This sets up the memory for use either in a new Realm or internally within the RMM. This is typically done by zeroing the contents of the memory. Note that if granule is initialized (zero-filled) with the MECID of its next owner, **sanitization** is implicitly satisfied.
+(b) **Initialization** – This sets up the memory for use either in a new Realm or internally within the RMM. This is typically done by zeroing the contents of the memory. Note that when a granule is initialized (zero-filled) with the encryption context of its next owner—referred to as the Memory-Encryption Context ID (MECID)—sanitization is automatically satisfied.
 
 The RMM must ensure that memory accesses using mismatched MECIDs do not occur, as they can corrupt memory within the Realm PA space. Once the `sanitization` is completed, then the granule can be associated with a new MECID. MMU descriptor changes and MECID register programming must follow the guidelines mentioned in [MEC example flow diagram](#Reference).
 
