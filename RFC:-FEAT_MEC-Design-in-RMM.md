@@ -48,7 +48,7 @@ If the granule is returned to NS PAS after the Realm is dead, the DCCI PoPA is s
 
 4 and 5 are optimizations of 2 and 3 respectively. The current RMM ABI does not allow easy implementation of these optimizations as RMI_REALM_DESTROY is the final call in the sequence for a Realm teardown and hence when a granule is returned to DELEGATE, the Realm is still not destroyed. And at the point where Realm is returned in NS PAS or re-assigned to a new Realm, RMM does not have the information to associate a granule to the previous Realm. And hence the design does not cater for this optimization.
 
-Although not required by the [MEC example flow diagram](#Reference), there is a concern that if a granule transitions from NS PAS → DELEGATED → DATA_UNKNOWN, the memory contents—while garbled—could still be visible to the realm, potentially leaking information about the NS PAS encryption key’s semantics. So, it is recommended to `Initialize` this memory when assigned to a Realm. This issue does not arise for granules assigned to a Realm via the RMI_DATA_CREATE() ABI, as their contents are overwritten with data supplied by the NS Host.
+Although the [MEC example flow diagram](#Reference) doesn’t strictly require it, a granule that moves NS PAS → DELEGATED → DATA_UNKNOWN may still expose garbled residues of its former contents to the Realm. Zero-initializing the granule before Realm use eliminates that uncertainty, giving the Realm a clean, predictable data pattern instead of bytes influenced by the previous NS context. (Granules provisioned through RMI_DATA_CREATE() are unaffected, because their contents are immediately overwritten with data supplied by the NS Host.)
 
 ## Unified Sanitization Model (Aug '25 update)
 
