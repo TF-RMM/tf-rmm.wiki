@@ -23,9 +23,9 @@ For more details , refer these specifications and flows :
 RMM v1.0 without FEAT_MEC support, zeroes a granule when it transitions to DELEGATED state.
 The zeroing operation on a granule combines two distinct requirements:
 
-(a) **Sanitization** – This process prepares the granule for use in a new Memory Encryption context, which may involve clearing any residual sensitive data of previous user from memory and Cache flush to Point of Encryption.  Once completed, the granule can be safely used in the new context, ensuring the architectural guarantees of confidentiality for the new user.
+(a) **Sanitization** – This process prepares the granule for use in a new Memory Encryption context, which may involve clearing any residual sensitive data of previous user from memory and Cache flush to Point of Encryption.  Once completed, the granule can be safely used in the new context, ensuring the architectural guarantees of confidentiality for the new user and also for the previous user.
 
-(b) **Initialization** – This sets up the memory for use either in a new Realm or internally within the RMM. This is typically done by zeroing the contents of the memory.
+(b) **Initialization** – This sets up the memory for use either in a new Realm or internally within the RMM. This is typically done by zeroing the contents of the memory. Note that if granule is initialized (zero-filled) with the MECID of its next owner, **sanitization** is implicitly satisfied.
 
 The RMM must ensure that memory accesses using mismatched MECIDs do not occur, as they can corrupt memory within the Realm PA space. Once the `sanitization` is completed, then the granule can be associated with a new MECID. MMU descriptor changes and MECID register programming must follow the guidelines mentioned in [MEC example flow diagram](#Reference).
 
@@ -35,7 +35,7 @@ When FEAT_MEC is present, these 2 requirements need to be handled distinctly. As
 If a Non-Secure (NS) granule is delegated to Realm PAS and used for a Realm for the first time, a DCCI PoPA as part of delegation is sufficient for `sanitize`.
 
 2. Reassignment Between Realms:
-If a granule has already been used by Realm x and is then reassigned to Realm y (via the delegate state), the RMM must perform both DC ZVA and DCCI PoE for `sanitize`.
+If a granule has already been used by Realm x and is then reassigned to Realm y (via the delegate state), the RMM must perform both DC ZVA and DCCI PoE for `sanitize`. Note that if Realm x data is flushed with DCCI PoE and DC ZVA is done using the Realm y MECID, it initializes the granule for Realm y use.
 
 3. Returning granule to NS PAS while Realm is live
 If a granule used by Realm x is returned to NS PAS while Realm x still exists, then DC ZVA alone is sufficient for `sanitize`. DCCI PoPA as part of undelegate will take care of cache flush.
@@ -52,7 +52,9 @@ Although not required by the [MEC example flow diagram](#Reference), there is a 
 
 ## Unified Sanitization Model (Aug '25 update)
 
-Recent analysis showed that, provided RMM initializes every granule the first time a Realm/RMM uses it, moving sanitization to the moment a granule transitions out of the DELEGATED state—instead of when it transitions into that state—enables RMM to use a single, unified flow that works **with or without** FEAT_MEC
+Further analysis showed that zero-initializing a granule with the MECID of its next owner automatically satisfies sanitization. Therefore, shifting the zero-fill step to the moment the granule leaves the DELEGATED state—rather than when it enters—lets RMM use a single flow that works with or without FEAT_MEC.
+
+Before performing this initialization, RMM must flush any cache lines that still hold data encrypted with the previous MECID. When a granule is handed back to the non-secure host (NS PAS), RMM likewise zero-initializes it, fulfilling the sanitization requirement.
 
 This change:
 
@@ -61,7 +63,7 @@ This change:
 * Eliminates redundant sanitization and initialization in several code paths. When FEAT_MEC is disabled, the extra zero‑ing previously performed for granules initialized by RMI_RTT_CREATE and RMI_DATA_CREATE have been removed. When FEAT_MEC is enabled, the change also removes duplicate sanitization of granules initialized by all RMI_*_CREATE APIs.
 * Facilitates easier implementation of additional hardening (described later in this document) before returning a granule to NS Host, because hardening sanitization now occurs during the DELEGATE → UNDELEGATE transition. This allows the Realm MECID to be changed safely, unlike the previous model where sanitization happened while other granules could still be mapped and using the existing Realm MECID.
 
-Because sanitization now occurs only when a granule leaves the DELEGATED state, RMM must explicitly initialize the granule (e.g., with DC ZVA) before its first use. This obligation already existed implicitly for FEAT_MEC, since earlier sanitization could have been performed with either the RMM MECID or the Realm MECID, leaving the granule’s zeroed state uncertain.
+Because sanitization is now delivered by zero-initializing the granule with the next-owner’s MECID—and that zeroing occurs only when the granule leaves the DELEGATED state—RMM must perform this initialization (e.g., DC ZVA) before the granule’s first use. This requirement already existed implicitly under FEAT_MEC, because earlier sanitization might have been done with either the RMM MECID or the Realm MECID, leaving the granule’s zeroed state uncertain.
 
 ### Transition Steps
 
@@ -73,13 +75,6 @@ Because sanitization now occurs only when a granule leaves the DELEGATED state, 
 | 4    | Delegated → Realm data (eg: DATA)/RTT  | DC ZVA / DC ZVA (Realm MECID)                    | Initialize granule before use. There is an optimization that RTT create do not rely on the granule being zero. The RTT can be directly created.|
 | 5    | Delegated → RMM internal (eg: RD, REC)| DC ZVA / DC ZVA (RMM MECID)                      | Initialize granule before use.          |
 | 6    | Delegated → NS PAS                     | DC ZVA / DC ZVA (RMM MECID)                     | Sanitize granule. DCCI PoPA in EL3 will take care of cache.|
-
-### `Initialize` of a granule
-
-After sanitization, every first use must call initialize().
-
-* – For RMM internal granule (like RD/REC) : DC ZVA with RMM MECID
-* – For Realm RTT or DATA_UNKNOWN: DC ZVA with Realm MECID
 
 # Further hardening of MEC
 
