@@ -78,54 +78,21 @@ For a granule destined for Realm/RMM use, sanitization is now delivered by zero-
 
 # Further hardening of MEC
 
-Threat model: We are defending against an attacker who can observe ciphertext of pages after sanitization and wants to infer data values.
+Threat model: We are defending against an attacker who can observe ciphertext of pages after sanitization and wants to infer the RMM key used.
 
-### Suggestion 1: Use random data instead of zeroes to sanitize a granule.
+### Hardening 1: Use random data instead of zeroes to sanitize a granule before returning to the NS Host
 
-Zeros are predictable, so an attacker who sees the ciphertext can infer that the plaintext was all 0s. Overwriting with unpredictable bytes (drawn from RDNR or another entropy source) hides that pattern and protects RMM/Realm keys derived from the data. 
+Zeros are predictable, so an attacker who sees the ciphertext can infer that the plaintext was all 0s. Overwriting with unpredictable bytes (drawn from RDNR or another entropy source) hides that pattern and protects RMM/Realm keys derived from the data.
 
-#### Challenges with this approach:
+For this sanitize method, we write a sequence of incrementing numbers to the target granule, starting from a randomly chosen global seed. This prevents the NS Host from seeing a page zeroed out using the RMM MEC Key. This method can be selected in setting the ``RMM_MEM_SCRUB_METHOD=1`` option.
 
-**Performance Overhead**: The RDNR instruction, used to generate random numbers, can introduce unpredictable latency since it depends on the availability of entropy. Some platforms may trap RDNR to a higher exception level (EL3), making it unsuitable for RMM.
+### Hardening 2: Use a Dedicated MECID Exclusively for Sanitization
 
-**Alternative**: RMM could instead use a pseudorandom number generator (PRNG) to avoid the variability of RDNR.
+Continue writing zeros—not random bytes—using DC ZVA. The scrub key is not sensitive; leaking its pattern is harmless because it is never used for real data. This approach preserves the single-instruction speed advantage of DC ZVA while avoiding any semantic leakage of the RMM key.
 
-**Granularity Trade-off**: Decisions need to be made about how much random data to generate and how frequently (e.g., per cache line or per page). There is a trade-off between the degree of randomness and the performance cost.
+This method can be enabled by setting the option ``RMM_MEM_SCRUB_METHOD=2``. Enabling this option dedicates one MECID exclusively for sanitization, removing it from use by Realms.
 
-**Lower performance** : There is no instruction equivalent to DC ZVA (which efficiently zeroes a cache line) for writing random data. As a result, RMM would need to perform a software-based memset(random), which is slower.
-
-### Suggestion 2: Use a Dedicated MECID Exclusively for Sanitization
-
-A reserved MECID (Memory Encryption Context ID) that is used only for sanitization operations adds further isolation. This MECID is never used by any Realm or by the RMM itself, reducing the risk that key reuse could aid an attacker.
-
-Sanitization Sequence:
-
-1. Switch to the reserved MECID.
-2. Overwrite the memory with random data.
-
-#### Challenges with this approach:
-
-* Dedicating a MECID might not be feasible on all platforms.
-* The challenges for previous approach also apply here.
-
-### Suggestion 3: Avoid the challenge of getting a random number
-
-This suggestion offers a compromise that maintains strong security without significant performance impact.
-
-Reserve one MECID exclusively for sanitization. Still write zeros, not random bytes, using DC ZVA. The scrub key is not sensitive—leaking its pattern is harmless because it is never used for real data. That lets us keep the single-instruction speed advantage (DC ZVA) while avoiding semantic-attack worries.
-
-Required steps when returning a granule to NS Host from the DELEGATED state:
-
-```
-switch MECID       ; set scrub key
-DC ZVA             ; zero the page
-```
-
-This gives almost the same protection as Suggestion 1 without the entropy delays and has the benefit of being able to use DCZVA instruction.
-
-### Recommendation:
-
-Suggestion 3 is the preferred option and should be implemented as a configurable feature within RMM. Even if the contents being written (zeros) are predictable, using a dedicated scrub MECID ensures that no sensitive keys are exposed or reused, mitigating the threat of semantic attacks. Keeping this as a configurable option allows platforms to evaluate performance cost and make a decision regarding this.
+Keeping these as a configurable option allows platforms to evaluate performance cost and make a decision regarding this.
 
 ## Archived Historical flows (pre Aug '25)
 
