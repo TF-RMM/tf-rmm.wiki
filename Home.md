@@ -10,4 +10,4 @@ Here is a list of all the public presentations around TF-RMM.
 
 1. [TF-A Technical Forum presentations](TFA-Tech-Forum-Presentations)
 2. [Presentations related to RMM and Arm CCA](Arm-CCA-Technical-talks)
-3. [RFCs and Design documentation](RMM-Design-RFCs)
+3. [RFCs and Design documentation](TF‐RMM-Design-RFCs)
