@@ -151,8 +151,6 @@ Internally they:
 
 Note that these APIs do not create any new tables at runtime, but rather maps the PA region to an already prepared xlat table structure. Using **TRANSIENT** descriptors designates slots that are safe to fill/clear at L3 during runtime.
 
-Limiting to L3 keeps TLBI VA‑range calls small and fast and avoids collateral churn. 
-
 **4. Walking remapped tables when MMU is on**
 
 Before LFA, Low‑VA tables were 1:1 (PA==VA). Now the dynamic tables are remapped into VA (inside the pool), so the software walker needs a VA↔PA delta:
