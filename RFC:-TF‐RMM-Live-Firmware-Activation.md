@@ -192,3 +192,24 @@ The VA pool bitmap is persisted into the `glob_data` structure so that the LFA u
 
 There has been feedback that the allocator can use the software bits in the low VA tables to keep track of allocations. This can be taken up as a future enhancement and avoids allocating extra pages for the bitmap.
 
+## 3.3 Glob data Module
+
+`glob_data` centralizes global runtime state that must survive a live‑firmware‑activate (LFA) handover. It owns the global data like `Low‑VA configuration` , `VA allocator config` and its bitmap, backing store for granules[] and dev_granules[] so that it can be transferred to the next RMM instance. It stores physical/virtual addressing triples (PA/VA/size) for all of the above, so a newly activated RMM can immediately reuse them.
+
+The glob data provides helper functions for rest of RMM to get access to the information. It performs all the memory reservations and VA space allocations at init time so that there is no runtime undeterminism. In future, with runtime Flexible memory management scheme and allocations from NS Host, it is expected that the VA pool size will be large enough to cater the worst case scenario for the platform.
+
+The `glob_data_init()` has to two‑path initialization, one is the fresh bootstrap path wherein there are no prior allocations and the other being the reuse path in case of LFA.
+
+## 3.4 Compatibility mode
+
+Some platforms or development environments may run older EL3 firmware that does not yet implement SMC_RMM_RESERVE_MEMORY. To keep RMM functional on those systems, RMM includes a compile‑time fallback that redirects the reservation request to a platform‑provided callback instead of issuing the SMC. This is controlled by the build flag `RMM_EL3_COMPAT_RESERVE_MEM`. If `RMM_EL3_COMPAT_RESERVE_MEM` is defined, `rmm_el3_ifc_reserve_memory()` calls compat_reserve_memory() rather than making the SMC.
+
+The callers like `glob_data` don’t need to care whether the request goes to EL3 or the compat path—they always call rmm_el3_ifc_reserve_memory() and then map the returned PA into the dynamic Low‑VA context. The compat reservation path lets the same code run on platforms that don’t yet expose SMC_RMM_RESERVE_MEMORY, by delegating to a platform callback that carves from a pre‑reserved window.
+
+## 4. TF-RMM LFA Code changes
+
+Patches are available for review at: https://review.trustedfirmware.org/c/TF-RMM/tf-rmm/+/44411 . The tree also includes Shrinkwrap overlay to test LFA using TFTF (TFTF Test is pending merge).
+
+A branch can also be found here : https://review.trustedfirmware.org/plugins/gitiles/TF-RMM/tf-rmm/+/refs/heads/topics/rmm-lfa
+
+
