@@ -131,7 +131,7 @@ New helper xlat_stitch_tables_l1(parent_ctx, child_l1, va_start, va_size):
 
 * Validates alignment to L1 block size and that the range lies within a single parent L1.
 
-* Copies L1 entries from the child into the parent for the VA window, with cache maintenance.
+* Stitches up L1 block entries in the parent to point to the child L2/L3 tables for the VA window, with cache maintenance.
 
 This helper must be used before MMU enable. This is how the dynamic pool L1 tree is stitched into the static Low‑VA tree during boot/LFA.
 
