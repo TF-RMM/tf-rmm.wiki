@@ -208,7 +208,7 @@ The callers like `glob_data` don’t need to care whether the request goes to EL
 
 ## 4. TF-RMM LFA Code changes
 
-Patches are available for review at: https://review.trustedfirmware.org/c/TF-RMM/tf-rmm/+/44411 . The tree also includes Shrinkwrap overlay to test LFA using TFTF (TFTF Test is pending merge).
+Patches are available for review at: https://review.trustedfirmware.org/q/topic:%22rmm-lfa%22 . The tree also includes Shrinkwrap overlay to test LFA using TFTF (TFTF Test is pending merge).
 
 A branch can also be found here : https://review.trustedfirmware.org/plugins/gitiles/TF-RMM/tf-rmm/+/refs/heads/topics/rmm-lfa
 
