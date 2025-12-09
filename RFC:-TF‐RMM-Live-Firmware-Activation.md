@@ -4,72 +4,85 @@
 
 In the context of TF‑RMM, LFA provides a *hitless update* capability: the new RMM image can be brought online alongside the currently running instance, with migration of global runtime state, and seamlessly take over control. This improves system availability and enables secure maintenance in long‑running environments such as cloud platforms.
 
-An overview of TF-RMM MMU setup can be found [here](https://tf-rmm.readthedocs.io/en/latest/design/memory-management.html).
+An overview of TF-RMM MMU setup can be found [here](https://tf-rmm.readthedocs.io/en/latest/design/memory-management.html). This reference describes both the High‑VA and Low‑VA regions used in RMM’s Stage‑1 address space. The present document focuses specifically on the Low‑VA region, as it is the portion relevant to LFA, dynamic mappings, and global‑state migration.
+
+Most Realm-specific information lives in memory delegated from NS. All global state that must persist for LFA needs explicit tracking and handover. This was the initial design and is covered in this session on 12/Jun/2025 : https://github.com/TF-RMM/tf-rmm/wiki/TFA-Tech-Forum-Presentations
+
+The need to dynamically map and unmap donated memory for RMM system objects changed the design landscape — RMM must be able to map and unmap arbitrary PAs at runtime, and new RMM instances must be able to reuse mappings created by previous instances.
+
+This design assumes that EL3 has an SMC service to reserve memory for RMM from pre-determined carveout and also the capability to pass activation token from old RMM to new LFA RMM.
 
 ## 1. Goals of the design
 
-The primary goal of the design is to support LFA, but with upcoming features in RMM like Flexible Memory Management and the need to make the RMM less dependent on platform config options, these are the secondary goals we had in mind :
+The primary goal of the design is to support LFA. However, with upcoming features in RMM—such as support for dynamic VA mappings and the need to migrate this information to a new LFA instance—we also need to make RMM MMU setup less dependent on platform configuration options. These are the secondary goals we had in mind:
 
-- Make the Low‑VA mappings self‑contained in lib/xlat (not in platform code) and capable of dynamic mappings to accommodate runtime‑allocated buffers.
+- Make the Low-VA mappings self‑contained within lib/xlat (rather than platform code) and capable of supporting dynamic mappings for runtime‑allocated buffers.
 
-- Provide safe, precise runtime mapping/unmapping at L3 granularity, with a boot time created page table structure. This avoids page table structural modifications at runtime.
+- Provide safe and precise runtime mapping and unmapping at L3 granularity using a page table structure created at boot, thereby avoiding structural modifications at runtime.
 
-- Support stitching of prebuilt child tables (for the dynamic VA region) into the static tables, so that the dynamic tables can be independently managed and migrated to the new RMM as part of LFA.
+- Support stitching prebuilt child tables (for the dynamic VA region) into the parent static table so that dynamic tables can be independently managed and migrated to the new RMM during LFA.
 
-- Allow walking S1 tables when PA≠VA (tables remapped into dynamic VA), needed when tables have been remapped into the dynamic VA region and the MMU is enabled.
+- Allow walking S1 tables when PA≠VA after tables have been remapped into the dynamic VA region and the MMU is enabled.
 
-- Provide a simple VA allocator to dynamically allocate VA for physical pages at runtime.
+- Provide a simple VA allocator to assign virtual addresses for physical pages at runtime.
 
-- Provide a framework for global data allocation and management. This data structure must be version controlled and must be migrated to the new RMM as part of LFA. Also as part of this, the global data now must be allocated outside the RMM image so that the LFA-updated RMM can reuse it.
+- Provide a framework for allocating and managing global runtime data. These data structures must be version‑controlled, migrate across LFA transitions, and reside outside the RMM image so that the updated RMM instance can reuse them.
 
-- The allocations requiring EL3 reservation should all be done at boot time to avoid runtime non-determinism. Also the allocation order should be well defined in the source flow.
+- Ensure that allocations requiring EL3 reserved memory are completed at boot to prevent runtime nondeterminism, with a well-defined and deterministic allocation order.
 
-## 2. LFA Execution Flow (high level)
+## 2. Architecture Overview of Low VA and LFA handover
+
+RMM divides the Stage 1 Low-VA space into two categories:
+
+- Static Low-VA (immutable after boot; recreated on LFA)
+- Dynamic Low-VA (persistent across LFA and reused by the new instance)
+
+Dynamic mappings must reside in a dedicated VA region and remain stable across LFA instances, as pointer compatibility depends on it. Structuring the Low-VA space as two separate table sets allows the static portion to be re-initialized cleanly, without disrupting dynamic mappings. This is a side-effect of the xlat lib design wherein it assumes a contiguous pool of memory for the tables for VA region.
+
+Note that the 2 tables are stitched together at boot time prior to MMU enable.
+
+The exact orchestration (image load, token hand-off) of LFA is platform/EL3 specific. As noted earlier, Realm specific data does not require hand-off during LFA. Only the internal global data and Stage 1 dynamic mappings must be handed over to the new RMM instance.
+
+The following describes what the RMM side guarantees and expects for LFA :
+
+**1. Old RMM allocates & initializes global state**
+
+- Static Low-VA Stage 1 tables are reserved from EL3 and initialized; dynamic Low-VA tables for the VA pool are reserved from EL3, initialized and stitched to the Static low VA.
+
+- ``glob_data`` component reserves memory for various global data and allocates VA from the VA pool. Creates the ``glob_data`` structure and arranges for migration of its descriptor to the next RMM instance via EL3.
+
+**2. New image is brought up**
+
+- The new RMM receives the ``glob_data`` from EL3 which allows it to locate previous Stage 1 Low VA tables and glob_data. The static and dynamic xlat info is passed separately so that the new RMM can reinitialize the Static Low VA and reuse the dynamic Low VA.
 
 The exact orchestration (image load, token hand‑off) is platform/EL3 specific. The following describes what the RMM side guarantees and expects:
 
-### 1. Old RMM allocates & initializes global state
+### 2.1. Static Low‑VA xlat Layer
 
-- Static Low‑VA tables are reserved and initialized; dynamic Low‑VA tables for the VA pool are built, remapped inside the pool and stitched to the Static low VA.
+Static Low-VA contains:
+- RMM code, RO, RW, and application sections
+- The shared buffer
+- Identity mappings used during bootstrap and for platform I/O regions
 
-- ``glob_data`` component reserves memory for various global data and allocates VA from the VA pool. Creates the ``glob_data`` structures and arranges for migration of its descriptor to the next RMM instance via EL3.
+Characteristics:
+- Tables are created once at boot.
+- PA == VA for bootstrap identity regions.
+- Static tables are not accessible after the MMU is enabled, preventing modification.
+- Each LFA instance reconstructs its own static Low-VA tables.
 
-### 2. New image is brought up
+Previously, platforms handcrafted Low‑VA contexts and static tables. With LFA, the system requires:
+- Consistent tracking of both static and dynamic tables, including support for migration between RMM instances.
+- Clear invariants that allow an LFA‑updated RMM instance to safely perform limited runtime table adjustments and reuse structures across multiple activations.
 
-- The new RMM receives the ``glob_data`` from EL3 which allows it to locate previous S1 Low VA tables and glob_data. The static and dynamic xlat info is passed separately so that the new RMM can reinitialize the Static Low VA and reuse the dynamic Low VA.
+To meet these needs, Low‑VA region definitions, context construction, and MMU programming have been moved out of platform code and into the common xlat layer. Additionally, Level‑1 block mappings are created for the Dynamic VA range. This facilitates stitching of dynamic tables as described later.
 
-## 3. Architecture
-
-## 3.1 Low‑VA xlat Layer
-
-A new xlat Low‑VA layer is added to ``lib/xlat``, relocating low‑VA region definitions, context construction, and MMU programming out of platform code.
-Previously, platforms handcrafted Low‑VA contexts and static tables. LFA needs:
-
-* Consistent bookkeeping of static+dynamic tables (and their migration). 
-
-* Also, this allows the new LFA updated RMM to perform runtime table surgery with clear invariants and re-use them across multiple RMM instances.
-
-Hence the move into a uniform Low‑VA layer with robust estimation, construction, and state handover. 
-
-* The main APIs of this layer are `xlat_low_va_setup()`, `xlat_low_va_mmu_cfg()`.
-
-* The layer estimates tables required for the Low VA, reserves memory from EL3, builds the static Low‑VA context (code/ro/rw/shared), and initializes a dynamic VA pool region.
-
-* Uses a fixed VA pool window used for runtime allocations: RMM_VA_POOL_BASE = 0x4000_0000 (1 GiB), RMM_VA_POOL_SIZE = 1 GiB. 
-
-> Feedback required: Consider making the VA pool base and size either build-time configurable or runtime dynamic.
-
-### 3.1.1  Static Low‑VA xlat Layer
-
-The low VA static sections that cover the RMM image are adjusted (fixed up) at boot-time as part PIE (Position-Independent Executable) fixup. These sections have a one-to-one mapping between virtual and physical addresses (VA = PA).
-
-In the FVP reference setup, the RMM is loaded by the EL3 boot loader at address 0xFDC0_0000. The resulting memory map for the FVP configuration when the static low VA is initialized is as follows:
+In the FVP reference setup, the RMM is loaded by the EL3 boot loader at address 0xFDC0_0000. The resulting memory map when the static Low‑VA region is initialized is:
 
 ```text
 Static Low VA (simplified)
 
 0x4000_0000 ────────────────────────────────
-             RMM_VA_POOL (1 GiB)
+             RMM_VA_POOL (1 GiB)
 0xFDC0_0000 ────────────────────────────────
              RMM_APP (RO)
              RMM_CODE (X|R)
@@ -78,28 +91,41 @@ Static Low VA (simplified)
              [GUARD PAGE]
              SHARED BUFFER (RW)
 0xFDF0_0000 ────────────────────────────────
-
 ```
 
-The RMM_VA_POOL is created as a block mapping at Level 1 of the low VA static xlat table when created. The static low VA tables themselves are not mapped into the VA space. As a result, once the MMU is enabled, RMM cannot access or modify these static low VA tables. This design provides a security advantage — the executable code sections and other image sections of the RMM cannot be remapped after boot.
+The Dynamic VA range (RMM_VA_POOL) is created as a Level‑1 block entry in the static Low‑VA translation tables. Importantly, the static Low‑VA tables themselves are not mapped into the VA space. Once the MMU is enabled, the RMM can no longer access or modify these tables. This provides a security benefit: executable and other critical image sections cannot be remapped after boot.
 
-The tables needed for static low VA are reserved at runtime based on table-count **estimator**. We add an extra +5 tables to the count to reduce risk of undercount. Also, the LFA-updated RMM uses the same table memory for its own static VA region and it may require 1 or 2 additional tables based on its runtime address.
+### 2.2. Dynamic Low‑VA xlat Layer
 
-### 3.1.2 Dynamic Low‑VA xlat Layer
+Dynamic Low-VA provides runtime mappings for:
+- NS-delegated memory RMM internal objects (eg: granule memory).
+- EL3 reserved memory for RMM internal objects (eg: `glob_data` structure).
 
-Dynamic mappings must live in a contained VA range and be added/removed without disturbing the rest of the xlat table structure. Hence a fixed VA POOL range is used for the dynamic mappings.
+Key constraints:
+- The Dynamic VA for allocated objects should remain identical across all LFA instances
+- Tables must be preserved and passed to the new image
+- Only L3 entries modified at runtime
+- No new tables created dynamically
 
-Dynamic support creates a partial page‑table hierarchy (starting at L1) only for the VA‑pool range. Those tables are reserved dynamically and then are remapped inside the pool. Afterwards, the dynamic table is then "stitched" into the static VA L1 table so the combined tree covers the whole Low‑VA region. Building only the partial tree (starting at L1) lets us stitch into the static tree at the corresponding entry.
+The tables for Dynamic Low-VA range is reserved from EL3 at boot. Boot will fail if sufficient tables cannot be reserved from EL3  - this avoids runtime nondeterminism.
+
+Dynamic mappings must live in a contained VA range and be added/removed without disturbing the rest of the xlat table structure.
+
+Xlat table library now adds support for creating partial tree and stitching the partial tree to the parent tree at runtime. 
+
+The dynamic Low-VA tables are created as a partial page‑table hierarchy (starting at L1) only for the VA‑pool range. Afterwards, the dynamic table is then "stitched" into the static Low-VA table at the pre-determined L1 block entries so the combined tree covers the whole Low‑VA region. Building only the partial tree (starting at L1) lets us stitch into the static tree at the corresponding entry.
+
+A fix‑up path reuses dynamic tables during LFA so that mappings persist across updates.
 
 The resulting memory map for the FVP configuration after the dynamic tables are stitched to the static low VA is as follows:
 
 ```text
+
 Low VA after dynamic VA tables are stitched up (simplified)
 
 0x4000_0000 ────────────────────────────────
              RMM_VA_POOL (1 GiB)
-                 ├─ dynamic allocations
-                 └─ dynamic xlat tables (top of pool)
+                 └─ Dynamic Low-VA tables (L2 and L3)
 0xFDC0_0000 ────────────────────────────────
              RMM_APP (RO)
              RMM_CODE (X|R)
@@ -111,102 +137,85 @@ Low VA after dynamic VA tables are stitched up (simplified)
 
 ```
 
-A "fix‑up" path reuses dynamic tables from the previous RMM during LFA, so dynamic mappings are preserved for the new RMM.
+> Future enhancement : Dynamic Low-VA tables can be unmapped as default and be mapped only on demand on a per-CPU basis.
 
-> Feedback required : Should the tables for dynamic VA be unmapped as default and be mapped only on demand ? This could be considered as a future enhancement.
+## 3. Enhancements to Xlat library 
 
-### 3.1.3 Enhancements to Xlat library 
+### 3.1. Partial-table support (Low-VA only)
 
-**1. Partial‑table support (Low‑VA only)**
+The xlat library logic now supports building only a sub‑tree (e.g., an L1 tree covering the VA pool), instead of always building the entire Low-VA region.
 
-`xlat_ctx_cfg_init()` gains a partial_va_base parameter; the xlat_cfg logic now supports building only a sub‑tree (e.g., an L1 tree covering the VA pool), instead of always building the entire Low-VA region.
+### 3.2. Table Stitching Support
 
-**2. Table “stitching” at L1**
+New API: `xlat_stitch_tables_l1(parent, child, base, size)`
 
-New helper `xlat_stitch_tables_l1(parent_ctx, child_l1, va_start, va_size)`:
+This function:
+- Validates alignment and L1 boundary
+- Connects dynamic subtree into static root
+- Must run before MMU enable
 
-* Validates alignment to L1 block size and that the range lies within a single parent L1 table.
+### 3.3. Runtime Mapping API
 
-* Stitches up L1 block entries in the parent to point to the child L2/L3 tables for the VA window, with cache maintenance.
+`xlat_map_l3_region()` and `xlat_unmap_l3_region()`
 
-This helper must be used before MMU is enabled. This is how the dynamic pool L1 tree is stitched into the static Low‑VA tree during boot/LFA.
+Properties:
+- L3-only modifications. This avoids creation of tables at runtime.
+- Require target descriptors to be TRANSIENT. The Dynamic VA range is initialized as TRANSIENT.
+- Perform local TLBI for modified VA range
+- No table allocations at runtime.
 
-> Feedback required : It is assumed that RMM will not need more than couple GBs as dynamic VA pool even for very large systems and hence all of this logic is fixed to work at Level 1 of xlat table hierarchy.
+### 3.4. Walking Tables when MMU is Enabled
 
-**3. Mapping / Unmapping at L3 (runtime)**
+Dynamic tables are remapped inside the dynamic VA pool. The walker now requires PA↔VA delta (tbls_va_to_pa_diff).
 
-New public APIs for runtime dynamic mapping :
+> This can be removed if tables are mapped using slot-buffer mechanism at runtime.
 
-* `xlat_map_l3_region()` and `xlat_unmap_l3_region()`
+### 3.5. Table Count Estimation
 
-Internally they:
+The estimator computes required L2/L3 tables based on region layout. Runtime reservation from EL3 must guarantee:
+- Enough tables for both initial cold boot
+- Sufficient margin for the new LFA instance (+5 tables). This is done because the Static Low VA tables depends on PA at which the RMM runs. The LFA RMM may need more tables due to its different runtime address.
 
-* Assert L3 alignment and require the target entries to be marked TRANSIENT beforehand.
+## 4. VA allocator
 
-* Update L3 descriptors and then perform TLB invalidation for the VA range in the inner‑shareable domain, with the appropriate DSB/ISB completion.
+The VA allocator manages the dynamic Low-VA pool. It is a fixed-range, bitmap-based allocator that hands out virtual address ranges (VA only) in GRANULE_SIZE units (4 KiB today). Thes VA ranges are then paired with EL3-reserved/NS allocated physical memory and mapped at L3 granularity by the xlat helpers. It deliberately does not perform the mapping itself; it only assigns the address space. Concurrency is left to the caller (“Assumes that the caller will manage mutual exclusion if required”).
 
-Note that these APIs do not create any new tables at runtime, but rather maps the PA region to an already prepared xlat table structure. Using **TRANSIENT** descriptors designates slots that are safe to fill/clear at L3 during runtime.
+The algorithm used is a simple first-fit scan over a bitmap; O(N) in number of granules in the request window. The bitmap scheme was chosen because it enables the RMM to consistently track reservations and non-secure (NS) RMM object allocations without needing extra tracking data structures or memory for them.
 
-**4. Walking remapped tables when MMU is on**
+### 4.1. Bootstrap of allocator
 
-Before LFA, Low‑VA tables were 1:1 (PA==VA). Now the dynamic tables are remapped inside the VA pool, so the software walker needs a VA↔PA delta:
+The allocator is brought up in `glob_data_init()` 
 
-* `xlat_ctx_tbls` now includes `tbls_va_to_pa_diff`.
+1. Compute bitmap size (1 GiB pool → 8 pages).
+2. Reserve memory for the bitmap and map it into the Dynamic Low‑VA region.
+3. Initialize allocator across the reduced VA window (excluding bitmap and table space). This avoids bootstrap dependency cycles.
 
-* New init API `xlat_ctx_init_remapped_tbls()` takes both the tables’ PA base and where those tables are mapped in VA.
+The bitmap details are persisted into the `glob_data` structure so that the LFA updated RMM can retrieve this.
 
-* Table walkers apply `remap_table_address(tbls_va_to_pa_diff, mmu_on)` to dereference the correct address. This lets `xlat_get_llt_from_va()` and friends operate safely at runtime with the MMU on.
-
-**5. Table‑count estimation**
-
-`xlat_estimate_num_l3_l2_tables(regions[])` computes the number of L2/L3 tables to reserve up front from EL3 based on sorted, non‑overlapping regions and their granularity. This is needed to reserve tables dynamically and to ensure that there are enough tables for the new LFA updated RMM.
-
-## 3.2 VA allocator
-
-The VA allocator manages the dynamic Low-VA pool. It is a fixed‑range, bitmap‑based allocator that hands out virtual address ranges (VA only) in GRANULE_SIZE units (4 KiB today). Thes VA ranges are then paired with EL3‑reserved physical memory and mapped at L3 granularity by the xlat helpers. It deliberately does not perform the mapping itself; it only assigns the address space. Concurrency is left to the caller (“Assumes that the caller will manage mutual exclusion if required”).
-
-The algorithm used is a simple first‑fit scan over a bitmap; O(N) in number of granules in the request window. The bitmap scheme was chosen because it enables the RMM to consistently track reservations and non-secure (NS) RMM object allocations without needing extra tracking data structures or memory for them. Although TF-RMM currently does not use free(), this functionality will be required once the Flexible Memory Management scheme becomes part of the RMM specification.
-
-### 3.2.1 Bootstrap of allocator
-
-The allocator is brought up in `glob_data_init()` with careful sequencing to avoid a chicken‑and‑egg problem (we need a bitmap to allocate VA, but we also need VA to place the bitmap):
-
-1. Compute bitmap size
-With a 1 GiB VA pool and 4 KiB granules, we need 8 4K pages for the bitmap.
-
-2. Reserve memory for the bitmap and map at VA pool base into Low VA
-
-3. Initialize the allocator over the full VA window.
-
-4. Mark the bitmap region as used by allocating exactly bitmap size bytes. This should yield the pool base VA, and the code asserts that. 
-
-The VA pool bitmap is persisted into the `glob_data` structure so that the LFA updated RMM can retrieve this.
-
-### 3.2.2 Future enhancements to Allocator
+### 4.2. Future enhancements to Allocator
 
 There has been feedback that the allocator can use the software bits in the low VA tables to keep track of allocations. This can be taken up as a future enhancement and avoids allocating extra pages for the bitmap.
 
-## 3.3 Glob data Module
+## 5. Glob data Module
 
 `glob_data` centralizes global runtime state that must survive a live‑firmware‑activate (LFA) handover. It owns the global data like `Low‑VA configuration` , `VA allocator config` and its bitmap, backing store for `granules[]` and `dev_granules[]` so that it can be transferred to the next RMM instance. It stores physical/virtual addressing triples (PA/VA/size) for all of the above, so that a newly activated RMM can immediately reuse them.
 
-The `glob_data` provides helper functions for rest of RMM to get access to the information. It performs all the memory reservations and VA space allocations at init time so that there is no runtime non-determinism. In future, with runtime Flexible memory management scheme and allocations from NS Host, it is expected that the VA pool size will be large enough to cater the worst case scenario for the platform.
+The `glob_data` provides helper functions for rest of RMM to get access to the information. It performs all the memory reservations and VA space allocations at init time so that there is no runtime non-determinism. 
 
 The `glob_data_init()` function supports two paths:
 
 * A fresh bootstrap path wherein there are no prior allocations
 * A reuse path in case of LFA.
 
-## 3.4 Compatibility mode
+## 6. Compatibility mode
 
 Some platforms or development environments may run older EL3 firmware that does not yet implement SMC_RMM_RESERVE_MEMORY. To keep RMM functional on those systems, RMM includes a compile‑time fallback that redirects the reservation request to a platform‑provided callback instead of issuing the SMC. This is controlled by the build flag `RMM_EL3_COMPAT_RESERVE_MEM`. If `RMM_EL3_COMPAT_RESERVE_MEM` is defined, `rmm_el3_ifc_reserve_memory()` calls compat_reserve_memory() rather than making the SMC.
 
 The callers like `glob_data` don’t need to care whether the request goes to EL3 or the compat path—they always call rmm_el3_ifc_reserve_memory() and then map the returned PA into the dynamic Low‑VA context. The compat reservation path lets the same code run on platforms that don’t yet expose SMC_RMM_RESERVE_MEMORY, by delegating to a platform callback that carves from a pre‑reserved window.
 
-## 4. TF-RMM LFA Code changes
+## 7. TF-RMM LFA Code changes
 
 Patches are available for review at: https://review.trustedfirmware.org/q/topic:%22rmm-lfa%22 . The tree also includes Shrinkwrap overlay to test LFA using TFTF (TFTF Test is pending merge).
 
 A branch can also be found here : https://review.trustedfirmware.org/plugins/gitiles/TF-RMM/tf-rmm/+/refs/heads/topics/rmm-lfa
-
 
