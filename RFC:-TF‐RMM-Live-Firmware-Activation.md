@@ -178,9 +178,9 @@ The estimator computes required L2/L3 tables based on region layout. Runtime res
 
 ## 4. VA allocator
 
-The VA allocator manages the dynamic Low-VA pool. It is a fixed-range, bitmap-based allocator that hands out virtual address ranges (VA only) in GRANULE_SIZE units (4 KiB today). Thes VA ranges are then paired with EL3-reserved/NS allocated physical memory and mapped at L3 granularity by the xlat helpers. It deliberately does not perform the mapping itself; it only assigns the address space. Concurrency is left to the caller (“Assumes that the caller will manage mutual exclusion if required”).
+The VA allocator manages the dynamic Low-VA pool. It is a fixed-range, bitmap-based allocator that hands out virtual address ranges (VA only) in GRANULE_SIZE units (4 KiB today). The VA ranges are then paired with EL3-reserved/NS allocated physical memory and mapped at L3 granularity by the xlat helpers. It deliberately does not perform the mapping itself; it only assigns the address space. Concurrency is left to the caller (“Assumes that the caller will manage mutual exclusion if required”).
 
-The algorithm used is a simple first-fit scan over a bitmap; O(N) in number of granules in the request window. The bitmap scheme was chosen because it enables the RMM to consistently track reservations and non-secure (NS) RMM object allocations without needing extra tracking data structures or memory for them.
+The algorithm used is a simple first-fit scan over a bitmap; O(N) in number of granules in the request window. The bitmap scheme was chosen because it enables the RMM to consistently track reservations and non-secure (NS) RMM object without needing additional memory tracking data structures and complex schemes to manage them.
 
 ### 4.1. Bootstrap of allocator
 
